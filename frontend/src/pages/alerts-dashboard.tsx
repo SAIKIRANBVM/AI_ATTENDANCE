@@ -28,15 +28,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 // Import all types
-import type {
-  DistrictOption,
-  SchoolOption,
-  GradeOption,
-  AnalysisData,
-  AlertNotification,
-  NotificationTemplate,
-  FilterState,
-} from "./types/dashboard-types"
+import {
+  type DistrictOption,
+  type SchoolOption,
+  type GradeOption,
+  type AnalysisData,
+  type AlertNotification,
+  type NotificationTemplate,
+  type FilterState,
+  initialState,
+} from "./dashboard-types"
 
 // Import all utilities
 import {
@@ -52,7 +53,7 @@ import {
   getRiskLevel,
   categorizeInsights,
   categorizeRecommendations,
-} from "./utils/dashboard-utils"
+} from "./dashboard-utils"
 
 // Import all UI components
 import {
@@ -62,14 +63,13 @@ import {
   GlobalRiskOverviewCard,
   LoadingSkeletonCards,
   ReportDownloadingModal,
-} from "./components/ui-components"
+} from "./ui-components"
 
 // Import data table components
-import { GradeRiskTable, DistrictSchoolsRiskTable } from "./components/data-tables"
+import { GradeRiskTable, DistrictSchoolsRiskTable } from "./data-tables"
 
 // Import simulation component
-import { WhatIfSimulation } from "./components/what-if-simulation"
-
+import { WhatIfSimulation } from "./what-if-simulation"
 // Enhanced Alerts and Notifications Component with localStorage persistence
 const AlertsNotifications: React.FC<{
   data: AnalysisData | null

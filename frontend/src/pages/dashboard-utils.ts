@@ -13,7 +13,7 @@ import type {
   DistrictSchoolRisk,
   AppState,
   AppAction,
-} from "../types/dashboard-types";
+} from "./dashboard-types";
 
 // AI-powered intervention strategies with historical success rates
 export const AI_STRATEGIES = {

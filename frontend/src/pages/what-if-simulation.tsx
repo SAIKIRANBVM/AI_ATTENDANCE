@@ -16,8 +16,8 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import type { AnalysisData, SimulationState, ProjectedOutcome } from "../types/dashboard-types";
-import { AI_STRATEGIES } from "../utils/dashboard-utils";
+import type { AnalysisData, SimulationState, ProjectedOutcome } from "./dashboard-types";
+import { AI_STRATEGIES } from "./dashboard-utils";
 import { AIProcessingAnimation, CustomPieLabel } from "./ui-components";
 
 // What-If Simulation Component with AI Enhancements and Fixed Charts

@@ -54,7 +54,7 @@ def ready():
 
 
 
-@app.post("/api//prediction-insights", response_model=AnalysisResponse)
+@app.post("/api/Intelligence/prediction-insights", response_model=AnalysisResponse)
 def prediction_insights(criteria: FilterCriteria):
     ready()
     return alerts.get_analysis(criteria)
