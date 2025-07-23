@@ -27,93 +27,130 @@ from backend.app.utils.logger import logger
 from backend.app.services.generation_service import GenerationService
 from backend.app.services.report_service import ReportService
 
-# Constants for tier and risk level classification
-TIER_BINS = [0, 80, 90, 95, 100]
-TIER_LABELS = ['Tier 4', 'Tier 3', 'Tier 2', 'Tier 1']
-RISK_LEVEL_BINS = [0, 80, 90, 95, 100]
-RISK_LEVEL_LABELS = ['Critical', 'High', 'Medium', 'Low']
+# Import configuration for tier and risk level classification
+from ..config.metrics_config import (
+    TIER_CONFIG,
+    RISK_CONFIG,
+    get_risk_level,
+    get_tier
+)
+
+# Constants for tier and risk level classification (using config values)
+TIER_BINS = [
+    0,
+    TIER_CONFIG.TIER3_THRESHOLD,
+    TIER_CONFIG.TIER2_THRESHOLD,
+    TIER_CONFIG.TIER1_THRESHOLD,
+    100
+]
+TIER_LABELS = [
+    TIER_CONFIG.TIER4_LABEL,
+    TIER_CONFIG.TIER3_LABEL,
+    TIER_CONFIG.TIER2_LABEL,
+    TIER_CONFIG.TIER1_LABEL
+]
+RISK_LEVEL_BINS = [
+    0,
+    RISK_CONFIG.HIGH_RISK_THRESHOLD,
+    RISK_CONFIG.MEDIUM_RISK_THRESHOLD,
+    RISK_CONFIG.LOW_RISK_THRESHOLD,
+    100
+]
+RISK_LEVEL_LABELS = [
+    RISK_CONFIG.CRITICAL_LABEL,
+    RISK_CONFIG.HIGH_LABEL,
+    RISK_CONFIG.MEDIUM_LABEL,
+    RISK_CONFIG.LOW_LABEL
+]
 
 CURRENT_SCHOOL_YEAR = get_current_year()
 
-def _generate_alerts_notifications(df: pd.DataFrame) -> Dict[str, Any]:
+from backend.classes.AnalysisResponse import (
+    AlertsNotification, DistrictAlert, SchoolAlert, GradeAlert
+)
+
+def _generate_alerts_notifications(df: pd.DataFrame) -> AlertsNotification:
     """
     Generate alerts notifications based on attendance predictions.
+    Uses centralized configuration for risk and tier thresholds.
     
     Args:
         df: DataFrame containing student attendance data
         
     Returns:
-        Dictionary containing alert notifications grouped by district, school, and grade
+        AlertsNotification: Structured data about students with attendance below 60%
     """
-    # Use the main Predictions column for all calculations
     if 'Predictions' not in df.columns:
         logger.warning("No 'Predictions' column found in the DataFrame")
-        return {
-            "totalBelow60": 0,
-            "byDistrict": [],
-            "bySchool": [],
-            "byGrade": []
-        }
-    
-    # Create a mask for students below 60% attendance and ensure it's a numpy array
+        return AlertsNotification(
+            totalBelow60=0,
+            byDistrict=[],
+            bySchool=[],
+            byGrade=[]
+        )
+   
     mask = (df['Predictions'] < 0.6).values
     total_below_60 = int(mask.sum().item() if hasattr(mask.sum(), 'item') else int(mask.sum()))
-    
-    # Helper function to safely group and count
+
     def safe_group_count(data, group_col, count_col='count'):
         if group_col not in data.columns:
             logger.warning(f"Column '{group_col}' not found for grouping")
             return []
             
         try:
-            # Convert numpy types to Python native types and handle NaN/None
             counts = data[mask].groupby(group_col).size().reset_index(name=count_col)
-            
             result = []
+            
             for _, row in counts.iterrows():
-                # Convert numpy types to Python native types
                 group_value = row[group_col]
                 if hasattr(group_value, 'item'):
                     group_value = group_value.item()
                 
-                count_value = row[count_col]
-                if hasattr(count_value, 'item'):
-                    count_value = int(count_value.item())
-                else:
-                    count_value = int(count_value)
+                count_value = int(row[count_col].item() if hasattr(row[count_col], 'item') else row[count_col])
                 
-                # Handle potential NaN/None values
                 if pd.isna(group_value):
-                    group_value = None
+                    continue  # Skip null/NA values
                     
-                result.append({
-                    group_col.lower().replace('_name', '').replace('student_', ''): group_value,
-                    'count': count_value
-                })
+                result.append((group_value, count_value))
                 
             return result
             
         except Exception as e:
             logger.error(f"Error grouping by {group_col}: {str(e)}\n{traceback.format_exc()}")
             return []
+
+    # Process districts
+    district_data = safe_group_count(df, 'DISTRICT_NAME')
+    by_district = [
+        DistrictAlert(district=district, count=count)
+        for district, count in district_data
+    ]
     
-    # Group by district, school, and grade
-    by_district = safe_group_count(df, 'DISTRICT_NAME')
-    by_school = safe_group_count(df, 'SCHOOL_NAME')
-    by_grade = safe_group_count(df, 'STUDENT_GRADE_LEVEL', 'grade')
+    # Process schools
+    school_data = safe_group_count(df, 'SCHOOL_NAME')
+    by_school = [
+        SchoolAlert(school=school, count=count)
+        for school, count in school_data
+    ]
     
-    # Log the results for debugging
+    # Process grades
+    grade_data = safe_group_count(df, 'STUDENT_GRADE_LEVEL')
+    by_grade = [
+        GradeAlert(grade_level=grade, count=count)
+        for grade, count in grade_data
+    ]
+
     logger.info(f"Generated alerts: {total_below_60} students below 60% attendance")
     logger.info(f"Districts with alerts: {len(by_district)}")
     logger.info(f"Schools with alerts: {len(by_school)}")
     logger.info(f"Grades with alerts: {len(by_grade)}")
     
-    return {
-        "totalBelow60": total_below_60,
-        "byDistrict": by_district,
-        "bySchool": by_school,
-        "byGrade": by_grade
-    }
+    return AlertsNotification(
+        totalBelow60=total_below_60,
+        byDistrict=by_district,
+        bySchool=by_school,
+        byGrade=by_grade
+    )
 
 
 def get_analysis(search_criteria: FilterCriteria):
@@ -170,8 +207,7 @@ def get_analysis(search_criteria: FilterCriteria):
             raise HTTPException(status_code=404, detail=error_msg)
         
         total_students = len(df)
-        
-        # Get attendance data
+   
         if 'Predictions' in df.columns:
             attendance_series = df['Predictions'] * 100
         elif 'Predicted_Attendance' in df.columns:
@@ -179,7 +215,7 @@ def get_analysis(search_criteria: FilterCriteria):
         else:
             raise HTTPException(status_code=500, detail='No attendance data available in the dataset')
         
-        # Vectorized operations for tier and risk level assignment
+        
         df['TIER'] = pd.cut(
             attendance_series,
             bins=TIER_BINS,
@@ -188,7 +224,7 @@ def get_analysis(search_criteria: FilterCriteria):
             right=False
         )
         
-        # Generate alerts notifications
+    
         alerts_notifications = _generate_alerts_notifications(df)
         
         df['RISK_LEVEL'] = pd.cut(
@@ -199,7 +235,7 @@ def get_analysis(search_criteria: FilterCriteria):
             right=False
         )
         
-        # Calculate metrics
+ 
         tier_counts = df['TIER'].value_counts()
         tier4 = int(tier_counts.get('Tier 4', 0))
         tier3 = int(tier_counts.get('Tier 3', 0))
@@ -567,8 +603,7 @@ def get_grade_risk_data(district: str | None = None, school: str | None = None) 
             raise ValueError("No data available")
             
         df = data_store.df.copy()
-        
-        # Apply filters
+   
         if district:
             district = str(district).strip()
             df = df[df['DISTRICT_CODE'].astype(str).str.strip() == district]
@@ -587,12 +622,12 @@ def get_grade_risk_data(district: str | None = None, school: str | None = None) 
                 risk_distribution={level: 0 for level in GradeRiskLevel}
             )
             
-        # Ensure we have the required columns
+        
         grade_col = 'STUDENT_GRADE_LEVEL'
         if grade_col not in df.columns:
             raise ValueError(f"Required column '{grade_col}' not found in data")
         
-        # Determine which prediction column to use (in order of preference)
+      
         prediction_col = None
         for col in ['Predictions', 'Predictions_Grade', 'Predictions_School', 'Predictions_District']:
             if col in df.columns:
@@ -604,23 +639,23 @@ def get_grade_risk_data(district: str | None = None, school: str | None = None) 
             logger.warning("No prediction columns found, using actual attendance data")
             df['RISK_PERCENTAGE'] = (100 - (df['Total_Days_Present'] / df['Total_Days_Enrolled'] * 100).clip(0, 100)).round(2)
         else:
-            # Convert prediction to risk percentage (assuming predictions are 0-1 probabilities)
+
             df['RISK_PERCENTAGE'] = (100 - (df[prediction_col] * 100).clip(0, 100)).round(2)
         
-        # Group by grade and calculate statistics
+       
         grade_groups = df.groupby(grade_col).agg({
             'RISK_PERCENTAGE': ['mean', 'count'],
             'STUDENT_ID': 'nunique'
         }).reset_index()
         
-        # Flatten column names
+       
         grade_groups.columns = ['_'.join(col).strip('_') for col in grade_groups.columns.values]
         
-        # Calculate overall statistics
+        
         total_students = grade_groups['STUDENT_ID_nunique'].sum()
         weighted_avg_risk = (grade_groups['RISK_PERCENTAGE_mean'] * grade_groups['STUDENT_ID_nunique']).sum() / total_students if total_students > 0 else 0
         
-        # Format the response with risk levels
+      
         grade_items = []
         risk_distribution = {level: 0 for level in GradeRiskLevel}
         
@@ -628,21 +663,20 @@ def get_grade_risk_data(district: str | None = None, school: str | None = None) 
             grade = str(row[f'{grade_col}']).strip()
             risk_percent = round(float(row['RISK_PERCENTAGE_mean']), 2)
             student_count = int(row['STUDENT_ID_nunique'])
-            
-            # Normalize grade for display
+         
             if grade.upper() in ['PK', 'P', 'PRE-K', 'PREK', 'PRE-KINDERGARTEN', '-1']:
                 grade_display = 'PK'
             elif grade.upper() in ['K', 'KG', 'KINDERGARTEN', '0']:
                 grade_display = 'K'
             else:
-                # Try to convert to integer for numeric grades
+              
                 try:
                     grade_num = int(float(grade))
                     grade_display = str(grade_num)
                 except (ValueError, TypeError):
                     grade_display = grade
             
-            # Calculate risk level
+      
             risk_level = GradeRiskItem.calculate_risk_level(risk_percent)
             
             grade_items.append(GradeRiskItem(
@@ -652,10 +686,10 @@ def get_grade_risk_data(district: str | None = None, school: str | None = None) 
                 risk_level=risk_level
             ))
             
-            # Update risk distribution
+           
             risk_distribution[risk_level] += 1
         
-        # Sort grades: PK, K, then numeric grades
+ 
         def grade_sort_key(item: GradeRiskItem):
             if item.grade.upper() == 'PK':
                 return (-1, 'PK')
@@ -667,8 +701,7 @@ def get_grade_risk_data(district: str | None = None, school: str | None = None) 
                 return (float('inf'), item.grade)
                 
         grade_items.sort(key=grade_sort_key)
-        
-        # Calculate overall average risk level
+      
         avg_risk_rounded = round(weighted_avg_risk, 2)
         avg_risk_level = GradeRiskItem.calculate_risk_level(avg_risk_rounded)
         
@@ -706,7 +739,7 @@ def get_school_risk_data(district: str | None = None) -> SchoolRiskResponse:
             
         df = data_store.df.copy()
         
-        # Apply district filter if provided
+      
         if district:
             district = str(district).strip()
             df = df[df['DISTRICT_CODE'].astype(str).str.strip() == district]
@@ -720,7 +753,7 @@ def get_school_risk_data(district: str | None = None) -> SchoolRiskResponse:
                 risk_distribution={level: 0 for level in SchoolRiskLevel}
             )
             
-        # Determine which prediction column to use (in order of preference)
+      
         prediction_col = None
         for col in ['Predictions', 'Predictions_Grade', 'Predictions_School', 'Predictions_District']:
             if col in df.columns:
@@ -732,20 +765,20 @@ def get_school_risk_data(district: str | None = None) -> SchoolRiskResponse:
             logger.warning("No prediction columns found, using actual attendance data")
             df['RISK_PERCENTAGE'] = (100 - (df['Total_Days_Present'] / df['Total_Days_Enrolled'] * 100).clip(0, 100)).round(2)
         else:
-            # Convert prediction to risk percentage (assuming predictions are 0-1 probabilities)
+            
             df['RISK_PERCENTAGE'] = (100 - (df[prediction_col] * 100).clip(0, 100)).round(2)
         
-        # Group by school and calculate statistics
+        
         school_groups = df.groupby(['LOCATION_ID', 'SCHOOL_NAME']).agg({
             'RISK_PERCENTAGE': 'mean',
             'STUDENT_ID': 'nunique'
         }).reset_index()
         
-        # Calculate overall statistics
+  
         total_students = school_groups['STUDENT_ID'].sum()
         weighted_avg_risk = (school_groups['RISK_PERCENTAGE'] * school_groups['STUDENT_ID']).sum() / total_students if total_students > 0 else 0
         
-        # Format the response with risk levels
+        
         school_items = []
         risk_distribution = {level: 0 for level in SchoolRiskLevel}
         
@@ -761,13 +794,11 @@ def get_school_risk_data(district: str | None = None) -> SchoolRiskResponse:
                 risk_level=risk_level
             ))
             
-            # Update risk distribution
+        
             risk_distribution[risk_level] += 1
         
-        # Sort schools by risk percentage (highest risk first)
         school_items.sort(key=lambda x: x.risk_percentage, reverse=True)
-        
-        # Calculate overall average risk level
+     
         avg_risk_rounded = round(weighted_avg_risk, 2)
         avg_risk_level = SchoolRiskItem.calculate_risk_level(avg_risk_rounded)
         
