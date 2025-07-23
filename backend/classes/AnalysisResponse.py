@@ -1,9 +1,10 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Union
 
-from backend.classes.SummaryStatistics import SummaryStatistics
-from backend.classes.KeyInsight import KeyInsight
-from backend.classes.Recommendation import Recommendation
+# Relative imports
+from .SummaryStatistics import SummaryStatistics
+from .KeyInsight import KeyInsight
+from .Recommendation import Recommendation
 
 class AlertCountItem(BaseModel):
     """Base class for alert count items with common count field"""
