@@ -8,12 +8,12 @@ import io
 import time
 import numpy as np
 
-from backend.app.utils.alerts_utils import al_utils
+from backend.app.utils.intelligence_utils import al_utils
 
 from backend.app.services.filter_service import FilterService
 from backend.classes.SummaryStatistics import SummaryStatistics
 from backend.classes.AnalysisResponse import AnalysisResponse
-from backend.classes.AlertsNotifications import Notifications
+from backend.classes.Notifications import Notifications
 from dataclasses import dataclass
 from backend.classes.FilterCriteria import FilterCriteria
 from backend.classes.FilterOptions import FilterOptions
@@ -36,100 +36,7 @@ RISK_LEVEL_LABELS = ['Critical', 'High', 'Medium', 'Low']
 CURRENT_SCHOOL_YEAR = get_current_year()
 
 
-# def _generate_alerts_notifications(df: pd.DataFrame) -> AlertsNotification:
-#     """
-#     Generate alerts notifications based on attendance predictions.
-#     Uses centralized configuration for risk and tier thresholds.
-    
-#     Args:
-#         df: DataFrame containing student attendance data
-        
-#     Returns:
-#         AlertsNotification: Structured data about students with attendance below 60%
-#     """
-#     if 'Predictions' not in df.columns:
-#         logger.warning("No 'Predictions' column found in the DataFrame")
-#         return AlertsNotification(
-#             totalBelow60=0,
-#             byDistrict=[],
-#             bySchool=[],
-#             byGrade=[]
-#         )
-   
-#     mask = (df['Predictions'] < 0.6).values
-#     total_below_60 = int(mask.sum().item() if hasattr(mask.sum(), 'item') else int(mask.sum()))
-
-#     def safe_group_count(data, group_col, count_col='count'):
-#         if group_col not in data.columns:
-#             logger.warning(f"Column '{group_col}' not found for grouping")
-#             return []
-            
-#         try:
-#             counts = data[mask].groupby(group_col).size().reset_index(name=count_col)
-#             result = []
-            
-#             for _, row in counts.iterrows():
-#                 group_value = row[group_col]
-#                 if hasattr(group_value, 'item'):
-#                     group_value = group_value.item()
-                
-#                 count_value = int(row[count_col].item() if hasattr(row[count_col], 'item') else row[count_col])
-                
-#                 if pd.isna(group_value):
-#                     continue  # Skip null/NA values
-                    
-#                 result.append((group_value, count_value))
-                
-#             return result
-            
-#         except Exception as e:
-#             logger.error(f"Error grouping by {group_col}: {str(e)}\n{traceback.format_exc()}")
-#             return []
-
-#     # Process districts
-#     district_data = safe_group_count(df, 'DISTRICT_NAME')
-#     by_district = [
-#         DistrictAlert(district=district, count=count)
-#         for district, count in district_data
-#     ]
-    
-#     # Process schools
-#     school_data = safe_group_count(df, 'SCHOOL_NAME')
-#     by_school = [
-#         SchoolAlert(school=school, count=count)
-#         for school, count in school_data
-#     ]
-    
-#     # Process grades
-#     grade_data = safe_group_count(df, 'STUDENT_GRADE_LEVEL')
-#     by_grade = [
-#         GradeAlert(grade_level=grade, count=count)
-#         for grade, count in grade_data
-#     ]
-
-#     logger.info(f"Generated alerts: {total_below_60} students below 60% attendance")
-#     logger.info(f"Districts with alerts: {len(by_district)}")
-#     logger.info(f"Schools with alerts: {len(by_school)}")
-#     logger.info(f"Grades with alerts: {len(by_grade)}")
-    
-#     return AlertsNotification(
-#         totalBelow60=total_below_60,
-#         byDistrict=by_district,
-#         bySchool=by_school,
-#         byGrade=by_grade
-#     )
-
-def _generate_alerts_notifications(df: pd.DataFrame) -> Notifications:
-    """
-    Generate alerts notifications based on attendance predictions.
-   
-    Args:
-        df: DataFrame containing student attendance data
-       
-    Returns:
-        Dictionary containing alert notifications grouped by district, school, and grade
-    """
-    # Use the main Predictions column for all calculations
+def _generate_intelligence_notifications(df: pd.DataFrame) -> Notifications:
     if 'Predictions' not in df.columns:
         logger.warning("No 'Predictions' column found in the DataFrame")
         return Notifications(
@@ -139,23 +46,19 @@ def _generate_alerts_notifications(df: pd.DataFrame) -> Notifications:
             byGrade=[]
         )
    
-    # Create a mask for students below 60% attendance and ensure it's a numpy array
     mask = (df['Predictions'] < 0.6).values
     total_below_60 = int(mask.sum().item() if hasattr(mask.sum(), 'item') else int(mask.sum())) # type: ignore
    
-    # Helper function to safely group and count
     def safe_group_count(data, group_col, count_col='count'):
         if group_col not in data.columns:
             logger.warning(f"Column '{group_col}' not found for grouping")
             return []
            
         try:
-            # Convert numpy types to Python native types and handle NaN/None
             counts = data[mask].groupby(group_col).size().reset_index(name=count_col)
            
             result = []
             for _, row in counts.iterrows():
-                # Convert numpy types to Python native types
                 group_value = row[group_col]
                 if hasattr(group_value, 'item'):
                     group_value = group_value.item()
@@ -187,10 +90,10 @@ def _generate_alerts_notifications(df: pd.DataFrame) -> Notifications:
     by_grade = safe_group_count(df, 'STUDENT_GRADE_LEVEL', 'grade')
    
     # Log the results for debugging
-    logger.info(f"Generated alerts: {total_below_60} students below 60% attendance")
-    logger.info(f"Districts with alerts: {len(by_district)}")
-    logger.info(f"Schools with alerts: {len(by_school)}")
-    logger.info(f"Grades with alerts: {len(by_grade)}")
+    logger.info(f"Generated intelligence: {total_below_60} students below 60% attendance")
+    logger.info(f"Districts with intelligence: {len(by_district)}")
+    logger.info(f"Schools with intelligence: {len(by_school)}")
+    logger.info(f"Grades with intelligence: {len(by_grade)}")
    
     return Notifications(
         totalBelow60=total_below_60,
@@ -271,8 +174,8 @@ def get_analysis(search_criteria: FilterCriteria):
             right=False
         )
         
-        # Generate alerts notifications
-        alerts_notifications = _generate_alerts_notifications(df)
+        # Generate intelligence notifications
+        intelligence_notifications = _generate_intelligence_notifications(df)
         
         df['RISK_LEVEL'] = pd.cut(
             attendance_series,
@@ -310,17 +213,12 @@ def get_analysis(search_criteria: FilterCriteria):
         insights = GenerationService.generate_insights(df)
         recommendations = GenerationService.generate_recommendations(df)
         logger.info(f'AI analysis completed in {time.time() - start_time:.4f} seconds')
-        @dataclass
-        class AnalysisResponse:
-            summaryStatistics: SummaryStatistics
-            keyInsights: List[str]
-            recommendations: List[str]
-            alertsNotifications: Optional[Dict[str, Any]] = None
+
         return AnalysisResponse(
             summaryStatistics=summary, 
             keyInsights=insights, 
             recommendations=recommendations,
-            alertsNotifications=alerts_notifications
+            intelligenceNotifications=intelligence_notifications
         )
     except Exception as e:
         logger.error(f'Error in get_analysis: {str(e)}')

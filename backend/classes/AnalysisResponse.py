@@ -22,8 +22,8 @@
 #     """Represents alert count for a specific grade level"""
 #     grade_level: Union[int, str] = Field(..., description="Grade level (as number or string)")
 
-# class AlertsNotification(BaseModel):
-#     """Structured representation of alerts notifications data"""
+# class IntelligenceNotification(BaseModel):
+#     """Structured representation of intelligence notifications data"""
 #     totalBelow60: int = Field(..., description="Total number of students below 60% attendance")
 #     byDistrict: List[DistrictAlert] = Field(..., description="Alert counts grouped by district")
 #     bySchool: List[SchoolAlert] = Field(..., description="Alert counts grouped by school")
@@ -34,7 +34,7 @@
 #     summaryStatistics: SummaryStatistics = Field(..., description="Summary statistics of the analysis")
 #     keyInsights: List[KeyInsight] = Field(..., description="Generated key insights")
 #     recommendations: List[Recommendation] = Field(..., description="Recommended actions")
-#     alertsNotifications: Optional[AlertsNotification] = Field(
+#     intelligenceNotifications: Optional[IntelligenceNotification] = Field(
 #         None,
 #         description="Structured data about students with attendance below 60%"
 #     )
@@ -46,10 +46,10 @@ from typing import List, Optional, Dict, Any
 from backend.classes.SummaryStatistics import SummaryStatistics
 from backend.classes.KeyInsight import KeyInsight
 from backend.classes.Recommendation import Recommendation
-from backend.classes.AlertsNotifications import Notifications
+from backend.classes.Notifications import Notifications
  
 class AnalysisResponse(BaseModel):
     summaryStatistics: SummaryStatistics
     keyInsights: List[KeyInsight]
     recommendations: List[Recommendation]
-    alertsNotifications: Optional[Notifications] = None
+    intelligenceNotifications: Optional[Notifications] = None

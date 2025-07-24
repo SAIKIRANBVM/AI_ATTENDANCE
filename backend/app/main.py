@@ -12,7 +12,7 @@ from backend.classes.FilterOptions import FilterOptions
 from backend.classes.DataRequest import DataRequest
 from backend.classes.GradeRiskResponse import GradeRiskResponse
 from backend.classes.SchoolRiskResponse import SchoolRiskResponse, SchoolRiskItem
-from backend.app.services import alerts
+from backend.app.services import intelligence
 
 
 app = FastAPI(
@@ -22,12 +22,12 @@ app = FastAPI(
 origins = [
     "http://localhost:8080",
     "http://127.0.0.1:8080",
-    "http://localhost:8080/alerts",
-    "http://127.0.0.1:8080/alerts",
+    "http://localhost:8080/intelligence",
+    "http://127.0.0.1:8080/intelligence",
     "http://localhost:8081",
     "http://127.0.0.1:8081",
-    "http://localhost:8081/alerts",
-    "http://127.0.0.1:8081/alerts", 
+    "http://localhost:8081/intelligence",
+    "http://127.0.0.1:8081/intelligence", 
     "https://best.bvm.ngrok.app/aip_aip/aip/FastAPIService/predictions/students"
 ]
 
@@ -57,13 +57,13 @@ def ready():
 @app.post("/api/intelligence/prediction-insights", response_model=AnalysisResponse)
 def prediction_insights(criteria: FilterCriteria):
     ready()
-    return alerts.get_analysis(criteria)
+    return intelligence.get_analysis(criteria)
 
 
 @app.get("/api/intelligence/filter-options", response_model=FilterOptions)
 def filter_options():
     ready()
-    return alerts.get_filter_options()
+    return intelligence.get_filter_options()
 
 
 @app.get("/api/intelligence/grade-risks/district/{district}/school/{school}", response_model=GradeRiskResponse)
@@ -79,7 +79,7 @@ def get_grade_risks(district: str | None = None, school: str | None = None):
         GradeRiskResponse containing risk data by grade level
     """
     ready()
-    return alerts.get_grade_risk_data(district, school)
+    return intelligence.get_grade_risk_data(district, school)
 
 
 @app.get("/api/intelligence/school-risks/district/{district}", response_model=SchoolRiskResponse)
@@ -94,27 +94,27 @@ def get_school_risks(district: str | None = None):
         SchoolRiskResponse containing risk data by school
     """
     ready()
-    return alerts.get_school_risk_data(district)
+    return intelligence.get_school_risk_data(district)
 
 
 
 @app.get("/api/intelligence/schools/district/{districtCode}")
 def schools(districtCode: str | None = None):
     ready()
-    return alerts.get_schools(districtCode)
+    return intelligence.get_schools(districtCode)
 
 
 @app.get("/api/intelligence/grades/district/{districtCode}/school/{schoolCode}")
 def grades(districtCode: str | None = None, schoolCode: str | None = None):
     ready()
     print(f"Fetching grades for district: {districtCode}, school: {schoolCode}")
-    return alerts.get_grades(districtCode, schoolCode)
+    return intelligence.get_grades(districtCode, schoolCode)
 
 
 @app.post("/api/intelligence/download/report/{reportType}")
 def download_report(reportType: str, criteria: FilterCriteria):
     ready()
-    return alerts.download_report(criteria, reportType)
+    return intelligence.download_report(criteria, reportType)
 
 
 @app.get("/api/predictions/students")

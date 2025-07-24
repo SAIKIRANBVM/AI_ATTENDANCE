@@ -1,5 +1,5 @@
 import pandas as pd
-from backend.app.utils.alerts_utils import al_utils
+from backend.app.utils.intelligence_utils import al_utils
 
 class ReportService:
 

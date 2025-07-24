@@ -68,7 +68,9 @@ export const AI_STRATEGIES = {
 };
 
 // Helper functions
-export const processDistrictCode = (code: string | undefined): string | undefined => {
+export const processDistrictCode = (
+  code: string | undefined
+): string | undefined => {
   if (!code) return undefined;
   return /^D\d+$/.test(code) ? code.substring(1) : code;
 };
@@ -217,7 +219,7 @@ export const generateDistrictSchoolRisks = (
 ): DistrictSchoolRisk[] => {
   if (!analysisData || !district) return [];
 
-  const schoolData = analysisData.alertsNotifications?.bySchool || [];
+  const schoolData = analysisData.intelligenceNotifications?.bySchool || [];
 
   return schoolData
     .map((school, index) => {
@@ -241,7 +243,7 @@ export const generateDistrictSchoolRisks = (
 };
 
 // Debounce hook for performance optimization
-export const useDebounce = <T,>(value: T, delay: number): T => {
+export const useDebounce = <T>(value: T, delay: number): T => {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
 
   useEffect(() => {

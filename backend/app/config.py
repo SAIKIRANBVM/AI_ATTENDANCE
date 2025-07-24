@@ -10,10 +10,10 @@ class YearConfig:
     def __init__(
             self, 
             predictions_data_path: str = "backend/data/Predictions.parquet",
-            alerts_data_path: str = "backend/data/Alerts.parquet"
+            intelligence_data_path: str = "backend/data/Intelligence.parquet"
         ):
         self.predictions_data_path = predictions_data_path
-        self.alerts_data_path = alerts_data_path
+        self.intelligence_data_path = intelligence_data_path
         self._current_year = None
         self._predicted_year = None
         self._year_range = []
@@ -114,8 +114,8 @@ def get_historical_years() -> List[int]:
 def refresh_year_config():
     year_config.refresh_config()
 
-def get_alerts_data_path():
-    return year_config.alerts_data_path
+def get_intelligence_data_path():
+    return year_config.intelligence_data_path
 
 def get_predictions_data_path():
     return year_config.predictions_data_path
@@ -128,6 +128,6 @@ __all__ = [
     'get_year_range',
     'get_historical_years',
     'refresh_year_config',
-    'get_alerts_data_path',
+    'get_intelligence_data_path',
     'get_predictions_data_path'
 ]

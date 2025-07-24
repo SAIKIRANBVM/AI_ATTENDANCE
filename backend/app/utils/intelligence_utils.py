@@ -1,4 +1,4 @@
-class AlertsUtils:
+class IntelligenceUtils:
     def assign_tiers(self, attendance_percentage: float | int) -> str:
         if attendance_percentage >= 95:
             return 'Tier 1'
@@ -22,4 +22,4 @@ class AlertsUtils:
         
 
 
-al_utils = AlertsUtils()
+al_utils = IntelligenceUtils()

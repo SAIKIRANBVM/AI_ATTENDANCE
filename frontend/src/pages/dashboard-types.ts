@@ -58,7 +58,7 @@ export interface AnalysisData {
   summaryStatistics: SummaryStatistics;
   keyInsights: Array<string | InsightItem>;
   recommendations: Array<string | RecommendationItem>;
-  alertsNotifications?: {
+  intelligenceNotifications?: {
     totalBelow60: number;
     byDistrict: Array<{ district: string; count: number }>;
     bySchool: Array<{ school: string; count: number }>;
