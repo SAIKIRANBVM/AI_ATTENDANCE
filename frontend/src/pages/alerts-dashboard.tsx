@@ -1449,28 +1449,38 @@ const AlertsDashboard: React.FC = () => {
 
                 {/* Risk Distribution Pie Chart */}
                 <Card className="shadow-sm hover:shadow-md transition-shadow">
-                  <CardHeader>
+                  <CardHeader className="pb-2">
                     <CardTitle className="text-lg font-semibold">📈 Risk Level Distribution</CardTitle>
+                    <div className="text-xs text-gray-500 space-y-0.5 pt-2">
+                      <div>• Low Risk: ≥ 95%</div>
+                      <div>• Medium Risk: 90-94.9%</div>
+                      <div>• High Risk: 80-89.9%</div>
+                      <div>• Critical Risk: &lt; 80%</div>
+                    </div>
                   </CardHeader>
-                  <CardContent className="h-80 flex items-center justify-center">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
+                  <CardContent className="h-96 flex items-center justify-center p-4">
+                    <div className="w-full h-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart margin={{ top: 10, right: 10, bottom: 10, left: 10 }}>
                         <Pie
                           data={[
                             {
-                              name: "Low Risk (Tier 1-2)",
-                              value:
-                                state.analysisData.summaryStatistics.tier1Students +
-                                state.analysisData.summaryStatistics.tier2Students,
+                              name: "Low Risk (Tier 1)",
+                              value: state.analysisData.summaryStatistics.tier1Students,
                               color: "#10b981",
                             },
                             {
-                              name: "Medium Risk (Tier 3)",
+                              name: "Medium Risk (Tier 2)",
+                              value: state.analysisData.summaryStatistics.tier2Students,
+                              color: "#f59e0b",
+                            },
+                            {
+                              name: "High Risk (Tier 3)",
                               value: state.analysisData.summaryStatistics.tier3Students,
                               color: "#f97316",
                             },
                             {
-                              name: "High Risk (Tier 4)",
+                              name: "Critical Risk (Tier 4)",
                               value: state.analysisData.summaryStatistics.tier4Students,
                               color: "#ef4444",
                             },
@@ -1478,28 +1488,78 @@ const AlertsDashboard: React.FC = () => {
                           cx="50%"
                           cy="50%"
                           labelLine={false}
-                          label={CustomPieLabel}
-                          outerRadius={80}
+                          label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index, name, value }) => {
+                            const RADIAN = Math.PI / 180;
+                            const radius = innerRadius + (outerRadius - innerRadius) * 1.4; // Increased radius for labels
+                            const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                            const y = cy + radius * Math.sin(-midAngle * RADIAN);
+                            const isRightSide = x > cx;
+                            const labelX = x + (isRightSide ? 10 : -10); // Add more padding on the sides
+
+                            return (
+                              <g transform={`translate(${labelX},${y})`}>
+                                <foreignObject
+                                  width="120"
+                                  height="40"
+                                  x={isRightSide ? 0 : -120}
+                                  y={-10}
+                                  style={{ overflow: 'visible' }}
+                                >
+                                  <div
+                                    style={{
+                                      fontSize: '11px',
+                                      fontWeight: 500,
+                                      color: '#374151',
+                                      whiteSpace: 'normal',
+                                      lineHeight: '1.2',
+                                      textAlign: isRightSide ? 'left' : 'right',
+                                      width: '100%',
+                                      wordBreak: 'break-word'
+                                    }}
+                                  >
+                                    {`${name}: ${value.toLocaleString()}`}
+                                  </div>
+                                </foreignObject>
+                              </g>
+                            );
+                          }}
+                          outerRadius={60}
+                          innerRadius={30}
                           fill="#8884d8"
                           dataKey="value"
                           animationBegin={0}
                           animationDuration={800}
+                          paddingAngle={2}
                         >
-                          {[{ color: "#10b981" }, { color: "#f97316" }, { color: "#ef4444" }].map((entry, index) => (
+                          {[
+                            { color: "#10b981" }, // Tier 1 - Green
+                            { color: "#f59e0b" }, // Tier 2 - Yellow
+                            { color: "#f97316" }, // Tier 3 - Orange
+                            { color: "#ef4444" }  // Tier 4 - Red
+                          ].map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.color} />
                           ))}
                         </Pie>
                         <Tooltip
-                          formatter={(value: number) => [value.toLocaleString(), "Students"]}
+                          formatter={(value: number, name: string) => [
+                            value.toLocaleString(),
+                            name.split(':')[0] // Only show the risk level name in tooltip
+                          ]}
                           contentStyle={{
                             backgroundColor: "white",
                             border: "1px solid #e5e7eb",
                             borderRadius: "6px",
                             fontSize: "12px",
+                            maxWidth: '200px',
+                            whiteSpace: 'normal',
+                            textAlign: 'center',
+                            padding: '8px'
                           }}
+                          itemStyle={{ padding: '2px' }}
                         />
-                      </PieChart>
-                    </ResponsiveContainer>
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
                   </CardContent>
                 </Card>
               </div>
