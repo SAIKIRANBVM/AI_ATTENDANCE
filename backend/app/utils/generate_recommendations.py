@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 from backend.classes.Recommendation import Recommendation
+from backend.app.config import app_config
 
 def generate_ai_recommendations(df, shap_values=None, feature_names=None):
     recommendations = []
@@ -21,12 +22,12 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
         district_analysis['performance_gap'] = district_analysis['Predictions_District'] - district_analysis['Attendance_Rate']
         
      
-        underperforming_districts = district_analysis[district_analysis['performance_gap'] > 5].nlargest(3, 'performance_gap')
+        underperforming_districts = district_analysis[district_analysis['performance_gap'] > app_config.DISTRICT_PERFORMANCE_GAP].nlargest(3, 'performance_gap')
         
         for district, metrics in underperforming_districts.iterrows():
             recommendations.append(
                 Recommendation(
-                    recommendation=f"🎯 AI ALERT: {district} district shows {metrics['performance_gap']:.1f}% prediction gap - implement district-wide attendance coaching program for {metrics['student_count']} students"
+                    recommendationText=f"🎯 AI ALERT: {district} district shows {metrics['performance_gap']:.1f}% prediction gap - implement district-wide attendance coaching program for {metrics['student_count']} students"
                 )
             )
     
@@ -48,10 +49,10 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
         high_risk_schools = school_analysis.nlargest(4, 'risk_score')
         
         for school, metrics in high_risk_schools.iterrows():
-            intervention_type = "intensive case management" if metrics['risk_score'] > 15 else "targeted mentoring"
+            intervention_type = "intensive case management" if metrics['risk_score'] > app_config.SCHOOL_RISK_SCORE else "targeted mentoring"
             recommendations.append(
                 Recommendation(
-                    recommendation=f"🏫 AI SCHOOL PRIORITY: {school} flagged with {metrics['risk_score']:.1f} risk score - deploy {intervention_type} for {metrics['student_count']} students"
+                    recommendationText=f"🏫 AI SCHOOL PRIORITY: {school} flagged with {metrics['risk_score']:.1f} risk score - deploy {intervention_type} for {metrics['student_count']} students"
                 )
             )
     
@@ -67,12 +68,12 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
      
         grade_analysis['prediction_accuracy'] = abs(grade_analysis['Predictions_Grade'] - grade_analysis['Attendance_Rate'])
         
-        volatile_grades = grade_analysis[grade_analysis['prediction_accuracy'] > 3].nlargest(3, 'prediction_accuracy')
+        volatile_grades = grade_analysis[grade_analysis['prediction_accuracy'] > app_config.GRADE_PREDICTION_VOLATILITY].nlargest(3, 'prediction_accuracy')
         
         for grade, metrics in volatile_grades.iterrows():
             recommendations.append(
                 Recommendation(
-                    recommendation=f"📚 AI GRADE INSIGHT: Grade {grade} shows {metrics['prediction_accuracy']:.1f}% prediction volatility - implement adaptive intervention strategies for {metrics['student_count']} students"
+                    recommendationText=f"📚 AI GRADE INSIGHT: Grade {grade} shows {metrics['prediction_accuracy']:.1f}% prediction volatility - implement adaptive intervention strategies for {metrics['student_count']} students"
                 )
             )
     
@@ -85,11 +86,11 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
         }).rename(columns={'STUDENT_ID': 'student_count'})
         
         gender_gap = gender_analysis['Attendance_Rate'].max() - gender_analysis['Attendance_Rate'].min()
-        if gender_gap > 3:
+        if gender_gap > app_config.GENDER_GAP:
             lower_performing_gender = gender_analysis['Attendance_Rate'].idxmin()
             recommendations.append(
                 Recommendation(
-                    recommendation=f"🎭 AI DEMOGRAPHIC INSIGHT: {gender_gap:.1f}% attendance gap detected - implement gender-specific engagement programs for {lower_performing_gender} students"
+                    recommendationText=f"🎭 AI DEMOGRAPHIC INSIGHT: {gender_gap:.1f}% attendance gap detected - implement gender-specific engagement programs for {lower_performing_gender} students"
                 )
             )
     
@@ -104,11 +105,11 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
    
         if len(economic_analysis) > 1:
             economic_gap = economic_analysis['Attendance_Rate'].max() - economic_analysis['Attendance_Rate'].min()
-            if economic_gap > 5:
+            if economic_gap > app_config.ECONOMIC_GAP:
                 at_risk_economic_group = economic_analysis['Attendance_Rate'].idxmin()
                 recommendations.append(
                     Recommendation(
-                        recommendation=f"💰 AI ECONOMIC INSIGHT: {economic_gap:.1f}% attendance gap by economic status - prioritize family support services for {at_risk_economic_group} code students"
+                        recommendationText=f"💰 AI ECONOMIC INSIGHT: {economic_gap:.1f}% attendance gap by economic status - prioritize family support services for {at_risk_economic_group} code students"
                     )
                 )
     
@@ -123,10 +124,10 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
     
         if len(special_ed_analysis) > 1:
             special_ed_gap = special_ed_analysis['Attendance_Rate'].max() - special_ed_analysis['Attendance_Rate'].min()
-            if special_ed_gap > 4:
+            if special_ed_gap > app_config.SPECIAL_ED_GAP:
                 recommendations.append(
                     Recommendation(
-                        recommendation=f"♿ AI SPECIAL ED INSIGHT: {special_ed_gap:.1f}% attendance gap in special education - enhance IEP attendance goals and family collaboration"
+                        recommendationText=f"♿ AI SPECIAL ED INSIGHT: {special_ed_gap:.1f}% attendance gap in special education - enhance IEP attendance goals and family collaboration"
                     )
                 )
     
@@ -140,10 +141,10 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
         
         if len(eng_prof_analysis) > 1:
             eng_prof_gap = eng_prof_analysis['Attendance_Rate'].max() - eng_prof_analysis['Attendance_Rate'].min()
-            if eng_prof_gap > 3:
+            if eng_prof_gap > app_config.ENG_PROF_GAP:
                 recommendations.append(
                     Recommendation(
-                        recommendation=f"🗣️ AI LANGUAGE INSIGHT: {eng_prof_gap:.1f}% attendance gap by English proficiency - implement multilingual family engagement programs"
+                        recommendationText=f"🗣️ AI LANGUAGE INSIGHT: {eng_prof_gap:.1f}% attendance gap by English proficiency - implement multilingual family engagement programs"
                     )
                 )
     
@@ -157,11 +158,11 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
        
         if len(ethnic_analysis) > 1:
             ethnic_gap = ethnic_analysis['Attendance_Rate'].max() - ethnic_analysis['Attendance_Rate'].min()
-            if ethnic_gap > 4:
+            if ethnic_gap > app_config.ETHNIC_GAP:
                 lowest_group = ethnic_analysis['Attendance_Rate'].idxmin()
                 recommendations.append(
                     Recommendation(
-                        recommendation=f"🌍 AI EQUITY INSIGHT: {ethnic_gap:.1f}% attendance gap by ethnicity - develop culturally responsive interventions for ethnic code {lowest_group}"
+                        recommendationText=f"🌍 AI EQUITY INSIGHT: {ethnic_gap:.1f}% attendance gap by ethnicity - develop culturally responsive interventions for ethnic code {lowest_group}"
                     )
                 )
     
@@ -176,18 +177,18 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
       
         if len(hispanic_analysis) > 1:
             hispanic_gap = hispanic_analysis['Attendance_Rate'].max() - hispanic_analysis['Attendance_Rate'].min()
-            if hispanic_gap > 3:
+            if hispanic_gap > app_config.HISPANIC_GAP:
                 recommendations.append(
                     Recommendation(
-                        recommendation=f"🏛️ AI HISPANIC INSIGHT: {hispanic_gap:.1f}% attendance gap - implement Latino family engagement specialists and bilingual communication strategies"
+                        recommendationText=f"🏛️ AI HISPANIC INSIGHT: {hispanic_gap:.1f}% attendance gap - implement Latino family engagement specialists and bilingual communication strategies"
                     )
                 )
     
  
     if 'Total_Days_Unexcused_Absent' in df.columns:
         df['unexcused_category'] = pd.cut(df['Total_Days_Unexcused_Absent'], 
-                                         bins=[0, 2, 5, 10, float('inf')], 
-                                         labels=['Low', 'Medium', 'High', 'Critical'])
+                                         bins=app_config.UNEXCUSED_BINS, 
+                                         labels=app_config.UNEXCUSED_LABELS)
         
         unexcused_analysis = df.groupby('unexcused_category', observed=True).agg({
             'Attendance_Rate': 'mean',
@@ -199,7 +200,7 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
                 intervention_intensity = "daily check-ins" if category == 'Critical' else "weekly monitoring"
                 recommendations.append(
                     Recommendation(
-                        recommendation=f"⚠️ AI UNEXCUSED PATTERN: {metrics['student_count']} students in {category} unexcused category - implement {intervention_intensity} with {metrics['Attendance_Rate']:.1f}% current rate"
+                        recommendationText=f"⚠️ AI UNEXCUSED PATTERN: {metrics['student_count']} students in {category} unexcused category - implement {intervention_intensity} with {metrics['Attendance_Rate']:.1f}% current rate"
                     )
                 )
     
@@ -219,29 +220,29 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
             
             trend_change = yearly_trends.loc[latest_year, 'Attendance_Rate'] - yearly_trends.loc[previous_year, 'Attendance_Rate']
             
-            if trend_change < -2:
+            if trend_change < app_config.YEARLY_TREND_NEG:
                 recommendations.append(
                     Recommendation(
-                        recommendation=f"📈 AI TREND ALERT: {abs(trend_change):.1f}% attendance decline from {previous_year} to {latest_year} - implement system-wide retention strategies immediately"
+                        recommendationText=f"📈 AI TREND ALERT: {abs(trend_change):.1f}% attendance decline from {previous_year} to {latest_year} - implement system-wide retention strategies immediately"
                     )
                 )
-            elif trend_change > 2:
+            elif trend_change > app_config.YEARLY_TREND_POS:
                 recommendations.append(
                     Recommendation(
-                        recommendation=f"🎉 AI TREND POSITIVE: {trend_change:.1f}% attendance improvement from {previous_year} to {latest_year} - scale successful interventions district-wide"
+                        recommendationText=f"🎉 AI TREND POSITIVE: {trend_change:.1f}% attendance improvement from {previous_year} to {latest_year} - scale successful interventions district-wide"
                     )
                 )
    
     if 'Predictions' in df.columns and 'Attendance_Rate' in df.columns:
         df['prediction_error'] = abs(df['Predictions'] - df['Attendance_Rate'])
         
-        high_error_students = df[df['prediction_error'] > 10]
+        high_error_students = df[df['prediction_error'] > app_config.PREDICTION_ERROR]
         
         if len(high_error_students) > 0:
             avg_error = high_error_students['prediction_error'].mean()
             recommendations.append(
                 Recommendation(
-                    recommendation=f"🤖 AI PREDICTION INSIGHT: {len(high_error_students)} students show {avg_error:.1f}% prediction variance - investigate underlying pattern changes and adjust models"
+                    recommendationText=f"🤖 AI PREDICTION INSIGHT: {len(high_error_students)} students show {avg_error:.1f}% prediction variance - investigate underlying pattern changes and adjust models"
                 )
             )
     
@@ -250,12 +251,12 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
        
         df['prediction_consistency'] = df[['Predictions', 'Predictions_District', 'Predictions_School', 'Predictions_Grade']].std(axis=1)
         
-        inconsistent_students = df[df['prediction_consistency'] > 5]
+        inconsistent_students = df[df['prediction_consistency'] > app_config.PREDICTION_CONSISTENCY]
         
         if len(inconsistent_students) > 0:
             recommendations.append(
                 Recommendation(
-                    recommendation=f"🔍 AI CONSISTENCY ALERT: {len(inconsistent_students)} students show inconsistent predictions across levels - requires individualized assessment and intervention planning"
+                    recommendationText=f"🔍 AI CONSISTENCY ALERT: {len(inconsistent_students)} students show inconsistent predictions across levels - requires individualized assessment and intervention planning"
                 )
             )
     
@@ -265,13 +266,13 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
         df['enrollment_efficiency'] = df['Total_Days_Present'] / df['Total_Days_Enrolled']
         
        
-        low_efficiency = df[df['enrollment_efficiency'] < 0.85]
+        low_efficiency = df[df['enrollment_efficiency'] < app_config.ENROLLMENT_EFFICIENCY]
         
         if len(low_efficiency) > 0:
             avg_efficiency = low_efficiency['enrollment_efficiency'].mean()
             recommendations.append(
                 Recommendation(
-                    recommendation=f"📊 AI EFFICIENCY INSIGHT: {len(low_efficiency)} students show {avg_efficiency:.1%} enrollment efficiency - optimize scheduling and reduce barriers to attendance"
+                    recommendationText=f"📊 AI EFFICIENCY INSIGHT: {len(low_efficiency)} students show {avg_efficiency:.1%} enrollment efficiency - optimize scheduling and reduce barriers to attendance"
                 )
             )
     
@@ -286,18 +287,14 @@ def generate_ai_recommendations(df, shap_values=None, feature_names=None):
         
         
         risk_segments = pd.cut(df['ai_risk_score'], 
-                              bins=[0, 10, 20, 35, float('inf')], 
-                              labels=['Monitor', 'Support', 'Intervene', 'Urgent'])
+                              bins=app_config.AI_RISK_SCORE_BINS, 
+                              labels=app_config.AI_RISK_SCORE_LABELS)
         
         for segment in ['Support', 'Intervene', 'Urgent']:
             segment_count = (risk_segments == segment).sum()
             if segment_count > 0:
                 avg_risk = df[risk_segments == segment]['ai_risk_score'].mean()
-                intervention_map = {
-                    'Support': 'weekly check-ins',
-                    'Intervene': 'intensive counseling',
-                    'Urgent': 'immediate case management'
-                }
+                intervention_map = app_config.INTERVENTION_MAP
                 
     
     return recommendations[:15]  

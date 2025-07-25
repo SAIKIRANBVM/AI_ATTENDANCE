@@ -1,24 +1,22 @@
+from backend.app.config import app_config
+
 class IntelligenceUtils:
     def assign_tiers(self, attendance_percentage: float | int) -> str:
-        if attendance_percentage >= 95:
-            return 'Tier 1'
-        elif attendance_percentage >= 90:
-            return 'Tier 2'
-        elif attendance_percentage >= 80:
-            return 'Tier 3'
-        else:
-            return 'Tier 4'
+        bins = app_config.TIER_BINS
+        labels = app_config.TIER_LABELS
+        for i in range(len(bins)-1, 0, -1):
+            if attendance_percentage >= bins[i]:
+                return labels[i-1]
+        return labels[0]
         
     
     def assign_risk_level(self, attendance: float | int) -> str:
-        if attendance >= 95:
-            return 'Low'
-        elif attendance >= 90:
-            return 'Medium'
-        elif attendance >= 80:
-            return 'High'
-        else:
-            return 'Critical'
+        bins = app_config.RISK_LEVEL_BINS
+        labels = app_config.RISK_LEVEL_LABELS
+        for i in range(len(bins)-1, 0, -1):
+            if attendance >= bins[i]:
+                return labels[i-1]
+        return labels[0]
         
 
 
