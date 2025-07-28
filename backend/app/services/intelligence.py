@@ -174,6 +174,19 @@ def get_analysis(search_criteria: FilterCriteria):
             right=False
         )
         
+        # Debug: Print the count of students in each tier
+        logger.info("Number of students in each tier:")
+        tier_counts = df['TIER'].value_counts().to_dict()
+        for tier, count in tier_counts.items():
+            logger.info(f"{tier}: {count} students")
+            
+        # Debug: Print the range of attendance percentages in each tier
+        for tier in ['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4']:
+            if tier in df['TIER'].values:
+                min_att = df[df['TIER'] == tier][app_config.COLUMN_NAMES['predictions']].min() * 100
+                max_att = df[df['TIER'] == tier][app_config.COLUMN_NAMES['predictions']].max() * 100
+                logger.info(f"{tier} attendance range: {min_att:.2f}% to {max_att:.2f}%")
+        
         # Generate intelligence notifications
         intelligence_notifications = _generate_intelligence_notifications(df)
         
@@ -339,6 +352,19 @@ def download_report(criteria: FilterCriteria, report_type: str):
         
         df['TIER'] = df[app_config.COLUMN_NAMES['predictions']].apply(al_utils.assign_tiers)
         
+        # Debug: Print the count of students in each tier
+        logger.info("Number of students in each tier:")
+        tier_counts = df['TIER'].value_counts().to_dict()
+        for tier, count in tier_counts.items():
+            logger.info(f"{tier}: {count} students")
+            
+        # Debug: Print the range of attendance percentages in each tier
+        for tier in ['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4']:
+            if tier in df['TIER'].values:
+                min_att = df[df['TIER'] == tier][app_config.COLUMN_NAMES['predictions']].min() * 100
+                max_att = df[df['TIER'] == tier][app_config.COLUMN_NAMES['predictions']].max() * 100
+                logger.info(f"{tier} attendance range: {min_att:.2f}% to {max_att:.2f}%")
+        
         report_type = report_type.lower()
         logger.info(f"Generating {report_type} report...")
         
@@ -359,7 +385,25 @@ def download_report(criteria: FilterCriteria, report_type: str):
             report_df = report_df.sort_values(app_config.COLUMN_NAMES['predictions'], ascending=False)
             report_df = ReportService.generate_detailed_report(report_df)
             filename = f"tier1_attendance_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
-            
+        
+        elif report_type == 'tier2':
+            report_df = df[df['TIER'] == 'Tier 2'].copy()
+            logger.info(f"Found {len(report_df)} students in Tier 2 (90% to <95% attendance)")
+            if len(report_df) == 0:
+                raise HTTPException(status_code=404, detail='No students found in Tier 2 (90% to <95% attendance) for the selected filters.')
+            report_df = report_df.sort_values(app_config.COLUMN_NAMES['predictions'])
+            report_df = ReportService.generate_detailed_report(report_df)
+            filename = f"tier2_attendance_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+        
+        elif report_type == 'tier3':
+            report_df = df[df['TIER'] == 'Tier 3'].copy()
+            logger.info(f"Found {len(report_df)} students in Tier 3 (80% to <90% attendance)")
+            if len(report_df) == 0:
+                raise HTTPException(status_code=404, detail='No students found in Tier 3 (80% to <90% attendance) for the selected filters.')
+            report_df = report_df.sort_values(app_config.COLUMN_NAMES['predictions'])
+            report_df = ReportService.generate_detailed_report(report_df)
+            filename = f"tier3_attendance_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+        
         elif report_type == 'tier4':
             report_df = df[df['TIER'] == 'Tier 4'].copy()
             logger.info(f"Found {len(report_df)} students in Tier 4 (<80% attendance)")
