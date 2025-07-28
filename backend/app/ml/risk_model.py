@@ -5,12 +5,29 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.impute import SimpleImputer
 from sklearn.compose import ColumnTransformer
+from sklearn.model_selection import cross_val_score, StratifiedKFold
 
 from backend.app.utils.logger import logger
 from backend.app.utils.model_file_utils import FileUtils
 
 
 class RiskModel:
+    """Train and cache a Random-Forest risk-prediction model.
+
+    Parameters
+    ----------
+    attendance_threshold : int, default 85
+        Threshold (%) below which a student is considered at-risk.
+    n_estimators : int, default 300
+        Number of trees in the forest.
+    random_state : int, default 42
+    """
+
+    def __init__(self, attendance_threshold: int = 85, n_estimators: int = 300, random_state: int = 42):
+        self.attendance_threshold = attendance_threshold
+        self.n_estimators = n_estimators
+        self.random_state = random_state
+
     def train_ml_model(self, df):
         file_utils = FileUtils()
         try:
@@ -71,10 +88,10 @@ class RiskModel:
             )
 
             if 'ATTENDANCE_RATE' in df.columns:
-                threshold = 85
-                y_risk = (df['ATTENDANCE_RATE'] < threshold).astype(int)
-                logger.info(f'Using ATTENDANCE_RATE with threshold {threshold}% as training target')
-                logger.info(f'Class distribution: {y_risk.value_counts().to_dict()}')
+                y_risk = (df['ATTENDANCE_RATE'] < self.attendance_threshold).astype(int)
+                logger.info(
+                    f'Using ATTENDANCE_RATE < {self.attendance_threshold}% as training target'
+                )
             else:
                 raise ValueError("No valid target variable found for model training")
 
@@ -92,15 +109,21 @@ class RiskModel:
                 model = Pipeline(steps=[
                     ('preprocessor', preprocessor),
                     ('classifier', RandomForestClassifier(
-                        n_estimators=200,
-                        max_depth=10,
+                        n_estimators=self.n_estimators,
+                        max_depth=15,
                         min_samples_split=5,
                         class_weight='balanced',
-                        random_state=42,
-                        n_jobs=-1
-                    ))
+                        random_state=self.random_state,
+                        n_jobs=-1,
+                    )),
                 ])
 
+                # Evaluate with stratified 5-fold CV before committing
+                cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=self.random_state)
+                scores = cross_val_score(model, X, y_risk, cv=cv, scoring='f1')
+                logger.info(f'Cross-validated F1-score: {scores.mean():.3f} ± {scores.std():.3f}')
+
+                # Fit full data
                 model.fit(X, y_risk)
                 file_utils.save_model(model, 'risk_predictor')
                 logger.info("Successfully trained and saved new model")
@@ -141,10 +164,10 @@ class RiskModel:
                     logger.warning(f"Could not extract feature importance: {e}")
 
             logger.info('ML model training completed successfully')
+            models['cv_f1_mean'] = scores.mean() if 'scores' in locals() else None
             return models
 
         except Exception as e:
             error_msg = f'Error training ML models: {e}'
             logger.error(error_msg)
             raise Exception(error_msg)
-

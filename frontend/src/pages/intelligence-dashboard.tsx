@@ -15,6 +15,8 @@ import {
   Loader2,
   Play,
   Pause,
+  BarChart3,
+  PieChart as PieChartIcon,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -36,6 +38,7 @@ import {
   PieChart,
   Pie,
   Cell,
+  Legend,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -82,6 +85,26 @@ import {
   LoadingSkeletonCards,
   ReportDownloadingModal,
 } from "./ui-components";
+
+// Responsive window size hook
+function useWindowSize() {
+  const isClient = typeof window !== "undefined";
+  const [size, setSize] = React.useState({
+    width: isClient ? window.innerWidth : 1024,
+    height: isClient ? window.innerHeight : 768,
+  });
+
+  React.useEffect(() => {
+    if (!isClient) return;
+    const handleResize = () => {
+      setSize({ width: window.innerWidth, height: window.innerHeight });
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [isClient]);
+
+  return size;
+}
 
 // Import data table components
 import { GradeRiskTable, DistrictSchoolsRiskTable } from "./data-tables";
@@ -475,6 +498,25 @@ const IntelligenceNotifications: React.FC<{
   );
 };
 
+const RADIAN = Math.PI / 180;
+
+const renderSupportLabel = ({ cx, cy, midAngle, outerRadius, percent }: any) => {
+  const radius = outerRadius + 16; // bring label closer to avoid cutoff
+  const x = cx + radius * Math.cos(-midAngle * RADIAN);
+  const y = cy + radius * Math.sin(-midAngle * RADIAN);
+  return (
+    <text
+      x={x}
+      y={y}
+      fill="#374151"
+      textAnchor={x > cx ? 'start' : 'end'}
+      dominantBaseline="central"
+      fontSize="10"
+      fontWeight="500"
+    >{`${(percent * 100).toFixed(1)}%`}</text>
+  );
+};
+
 const IntelligenceDashboard: React.FC = () => {
   console.log("Rendering IntelligenceDashboard component");
   const [state, dispatch] = useReducer(appReducer, initialState);
@@ -485,6 +527,29 @@ const IntelligenceDashboard: React.FC = () => {
   >([]);
   const { token, ready } = useAuth();
   const authReady = ready && !!token;
+
+  // Window size for responsive charts
+  const { width } = useWindowSize();
+  const isMobile = width < 640;
+  const barChartHeight = isMobile ? 220 : 340;
+  const barSize = isMobile ? 24 : 40;
+  const tickFontSize = isMobile ? 10 : 12;
+  const pieChartHeight = isMobile ? 220 : 340;
+  const innerRadius = isMobile ? 32 : 60;
+  const outerRadius = isMobile ? 48 : 80;
+  const pieLabelOffset = isMobile ? 7 : 16;
+  const legendLayout = isMobile ? "horizontal" : "vertical";
+  const legendAlign = isMobile ? "center" : "right";
+  const legendVerticalAlign = isMobile ? "bottom" : "middle";
+  const legendWrapperStyle: React.CSSProperties = {
+    paddingLeft: isMobile ? 0 : "12px",
+    fontSize: isMobile ? "9px" : "12px",
+    maxWidth: isMobile ? "100%" : "180px",
+    whiteSpace: "normal",
+    marginTop: isMobile ? 12 : 0,
+    textAlign: isMobile ? "center" : "left",
+  };
+  const legendIconSize = isMobile ? 10 : 14;
 
   // Reduce debounce delay for smoother updates
   const debouncedDistrict = useDebounce(state.filters.district, 150);
@@ -672,9 +737,7 @@ const IntelligenceDashboard: React.FC = () => {
         if (!analysisErr.message?.includes("starting up")) {
           dispatch({
             type: "SET_ERROR",
-            payload: {
-              generalError: "Failed to load initial data. Please try again.",
-            },
+            payload: { generalError: "Failed to load initial data. Please try again." },
           });
         }
       }
@@ -1559,225 +1622,211 @@ const IntelligenceDashboard: React.FC = () => {
               </div>
 
               {/* Charts Section */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Tier Distribution Chart */}
-                <Card className="shadow-sm hover:shadow-md transition-shadow">
-                  <CardHeader>
-                    <CardTitle className="text-lg font-semibold">
-                      📊 Attendance Tier Distribution
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="h-80">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={[
-                          {
-                            name: "Tier 1",
-                            students:
-                              state.analysisData.summaryStatistics
-                                .tier1Students,
-                            color: "#10b981",
-                          },
-                          {
-                            name: "Tier 2",
-                            students:
-                              state.analysisData.summaryStatistics
-                                .tier2Students,
-                            color: "#f59e0b",
-                          },
-                          {
-                            name: "Tier 3",
-                            students:
-                              state.analysisData.summaryStatistics
-                                .tier3Students,
-                            color: "#f97316",
-                          },
-                          {
-                            name: "Tier 4",
-                            students:
-                              state.analysisData.summaryStatistics
-                                .tier4Students,
-                            color: "#ef4444",
-                          },
-                        ]}
-                        margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                        <XAxis dataKey="name" />
-                        <YAxis />
-                        <Tooltip
-                          formatter={(value: number) => [
-                            value.toLocaleString(),
-                            "Students",
+              <div className="flex flex-col xl:flex-row gap-4 w-full">
+                <div className="w-full xl:w-1/2 min-w-0">
+                  {/* Attendance Tier Distribution Chart */}
+                  <Card className="shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-100">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-lg font-semibold text-gray-800 flex items-center">
+                        <BarChart3 className="w-5 h-5 mr-2 text-blue-600" />
+                        Attendance Tier Distribution
+                      </CardTitle>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Distribution of students across attendance tiers
+                      </p>
+                    </CardHeader>
+                    <CardContent className="h-full p-2 sm:p-4 overflow-x-auto">
+<ResponsiveContainer width="100%" height={barChartHeight}>
+                        <BarChart
+                          data={[
+                            { name: "Tier 1", students: state.analysisData.summaryStatistics.tier1Students, color: "#10b981", description: "≥95% Attendance" },
+                            { name: "Tier 2", students: state.analysisData.summaryStatistics.tier2Students, color: "#f59e0b", description: "90-95% Attendance" },
+                            { name: "Tier 3", students: state.analysisData.summaryStatistics.tier3Students, color: "#f97316", description: "80-90% Attendance" },
+                            { name: "Tier 4", students: state.analysisData.summaryStatistics.tier4Students, color: "#ef4444", description: "<80% Attendance" },
                           ]}
-                          contentStyle={{
-                            backgroundColor: "white",
-                            border: "1px solid #e5e7eb",
-                            borderRadius: "6px",
-                          }}
-                        />
-                        <Bar
-                          dataKey="students"
-                          fill="#8884d8"
-                          radius={[4, 4, 0, 0]}
-                          animationDuration={1000}
+                          margin={{ top: 20, right: 20, left: 0, bottom: 30 }}
+barSize={barSize}
                         >
-                          {[
-                            { color: "#10b981" },
-                            { color: "#f59e0b" },
-                            { color: "#f97316" },
-                            { color: "#ef4444" },
-                          ].map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-
-                {/* Risk Distribution Pie Chart */}
-                <Card className="shadow-sm hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-lg font-semibold">
-                      📈 Risk Level Distribution
-                    </CardTitle>
-                    <div className="text-xs text-gray-500 space-y-0.5 pt-2">
-                      <div>• Low Risk: ≥ 95%</div>
-                      <div>• Medium Risk: 90-94.9%</div>
-                      <div>• High Risk: 80-89.9%</div>
-                      <div>• Critical Risk: &lt; 80%</div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="h-96 flex items-center justify-center p-4">
-                    <div className="w-full h-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart
-                          margin={{ top: 10, right: 10, bottom: 10, left: 10 }}
-                        >
-                          <Pie
-                            data={[
-                              {
-                                name: "Low Risk (Tier 1)",
-                                value:
-                                  state.analysisData.summaryStatistics
-                                    .tier1Students,
-                                color: "#10b981",
-                              },
-                              {
-                                name: "Medium Risk (Tier 2)",
-                                value:
-                                  state.analysisData.summaryStatistics
-                                    .tier2Students,
-                                color: "#f59e0b",
-                              },
-                              {
-                                name: "High Risk (Tier 3)",
-                                value:
-                                  state.analysisData.summaryStatistics
-                                    .tier3Students,
-                                color: "#f97316",
-                              },
-                              {
-                                name: "Critical Risk (Tier 4)",
-                                value:
-                                  state.analysisData.summaryStatistics
-                                    .tier4Students,
-                                color: "#ef4444",
-                              },
-                            ].filter((item) => item.value > 0)}
-                            cx="50%"
-                            cy="50%"
-                            labelLine={false}
-                            label={({
-                              cx,
-                              cy,
-                              midAngle,
-                              innerRadius,
-                              outerRadius,
-                              percent,
-                              index,
-                              name,
-                              value,
-                            }) => {
-                              const RADIAN = Math.PI / 180;
-                              const radius =
-                                innerRadius + (outerRadius - innerRadius) * 1.4; // Increased radius for labels
-                              const x =
-                                cx + radius * Math.cos(-midAngle * RADIAN);
-                              const y =
-                                cy + radius * Math.sin(-midAngle * RADIAN);
-                              const isRightSide = x > cx;
-                              const labelX = x + (isRightSide ? 10 : -10); // Add more padding on the sides
-
-                              return (
-                                <g transform={`translate(${labelX},${y})`}>
-                                  <foreignObject
-                                    width="120"
-                                    height="40"
-                                    x={isRightSide ? 0 : -120}
-                                    y={-10}
-                                    style={{ overflow: "visible" }}
-                                  >
-                                    <div
-                                      style={{
-                                        fontSize: "11px",
-                                        fontWeight: 500,
-                                        color: "#374151",
-                                        whiteSpace: "normal",
-                                        lineHeight: "1.2",
-                                        textAlign: isRightSide
-                                          ? "left"
-                                          : "right",
-                                        width: "100%",
-                                        wordBreak: "break-word",
-                                      }}
-                                    >
-                                      {`${name}: ${value.toLocaleString()}`}
-                                    </div>
-                                  </foreignObject>
-                                </g>
-                              );
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+                          <XAxis 
+                            dataKey="name" 
+                            axisLine={false}
+                            tickLine={false}
+tick={{ fill: '#6b7280', fontSize: tickFontSize }}
+                          />
+                          <YAxis 
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: '#6b7280', fontSize: window.innerWidth < 640 ? 10 : 12 }}
+                          />
+                          <Tooltip
+                            content={({ active, payload, label }) => {
+                              if (active && payload && payload.length) {
+                                const data = payload[0].payload;
+                                return (
+                                  <div className="bg-white p-3 rounded-lg shadow-lg border border-gray-200">
+                                    <p className="font-semibold text-gray-800">{data.name}</p>
+                                    <p className="text-sm text-gray-600">{data.description}</p>
+                                    <p className="font-medium text-gray-900 mt-1">
+                                      {data.students.toLocaleString()} students
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                      {((data.students / state.analysisData.summaryStatistics.totalStudents) * 100).toFixed(1)}% of total
+                                    </p>
+                                  </div>
+                                );
+                              }
+                              return null;
                             }}
-                            outerRadius={60}
-                            innerRadius={30}
-                            fill="#8884d8"
-                            dataKey="value"
-                            animationBegin={0}
-                            animationDuration={800}
-                            paddingAngle={2}
+                          />
+                          <Bar
+                            dataKey="students"
+                            radius={[4, 4, 0, 0]}
+                            animationDuration={1200}
+                            animationEasing="ease-out"
                           >
                             {[
-                              { color: "#10b981" }, // Tier 1 - Green
-                              { color: "#f59e0b" }, // Tier 2 - Yellow
-                              { color: "#f97316" }, // Tier 3 - Orange
-                              { color: "#ef4444" }, // Tier 4 - Red
+                              { color: "#10b981" },
+                              { color: "#f59e0b" },
+                              { color: "#f97316" },
+                              { color: "#ef4444" },
                             ].map((entry, index) => (
-                              <Cell key={`cell-${index}`} fill={entry.color} />
+                              <Cell 
+                                key={`cell-${index}`} 
+                                fill={entry.color}
+                                style={{
+                                  filter: 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1))',
+                                }}
+                              />
                             ))}
-                          </Pie>
-                          <Tooltip
-                            formatter={(value: number, name: string) => [
-                              value.toLocaleString(),
-                              name.split(":")[0], // Only show the risk level name in tooltip
-                            ]}
-                            contentStyle={{
-                              backgroundColor: "white",
-                              border: "1px solid #e5e7eb",
-                              borderRadius: "6px",
-                              fontSize: "12px",
-                              maxWidth: "200px",
-                              whiteSpace: "normal",
-                              textAlign: "center",
-                              padding: "8px",
-                            }}
-                            itemStyle={{ padding: "2px" }}
-                          />
-                        </PieChart>
+                          </Bar>
+                        </BarChart>
                       </ResponsiveContainer>
-                    </div>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                </div>
+                <div className="w-full xl:w-1/2 min-w-0 mt-4 xl:mt-0">
+                  {/* Support Level Distribution Chart */}
+                  <Card className="shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-100">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-lg font-semibold text-gray-800 flex items-center">
+                        <PieChartIcon className="w-5 h-5 mr-2 text-blue-600" />
+                        Support Level Distribution
+                      </CardTitle>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Percentage of students in each support tier
+                      </p>
+                    </CardHeader>
+                    <CardContent className="h-full p-2 sm:p-4 flex flex-col items-center justify-center">
+                      <div className="w-full flex flex-col items-center">
+<ResponsiveContainer width="100%" height={pieChartHeight}>
+                          <PieChart>
+                            <Pie
+                              data={[
+                                {
+                                  name: "Tier 1: Whole School Prevention",
+                                  value: state.analysisData.summaryStatistics.tier1Students,
+                                  color: "#10b981",
+                                  description: "≥95% Attendance"
+                                },
+                                {
+                                  name: "Tier 2: Individualized Prevention",
+                                  value: state.analysisData.summaryStatistics.tier2Students,
+                                  color: "#f59e0b",
+                                  description: "90-95% Attendance"
+                                },
+                                {
+                                  name: "Tier 3: Early Intervention",
+                                  value: state.analysisData.summaryStatistics.tier3Students,
+                                  color: "#f97316",
+                                  description: "80-90% Attendance"
+                                },
+                                {
+                                  name: "Tier 4: Intensive Intervention",
+                                  value: state.analysisData.summaryStatistics.tier4Students,
+                                  color: "#ef4444",
+                                  description: "<80% Attendance"
+                                },
+                              ].filter(item => item.value > 0)}
+                              cx="50%"
+                              cy="50%"
+innerRadius={innerRadius}
+outerRadius={outerRadius}
+                              paddingAngle={2}
+                              dataKey="value"
+                              labelLine={false}
+                              label={({ cx, cy, midAngle, outerRadius, percent }) => {
+                                const RADIAN = Math.PI / 180;
+const radius = outerRadius + pieLabelOffset;
+                                const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                                const y = cy + radius * Math.sin(-midAngle * RADIAN);
+                                // Hide label if segment is too small
+                                if (percent < 0.07) return null;
+                                return (
+                                  <text
+                                    x={x}
+                                    y={y}
+                                    fill="#374151"
+                                    textAnchor={x > cx ? 'start' : 'end'}
+                                    dominantBaseline="central"
+fontSize={isMobile ? 8 : 12}
+                                    fontWeight="500"
+                                    style={{ pointerEvents: 'none' }}
+                                  >{`${(percent * 100).toFixed(1)}%`}</text>
+                                );
+                              }}
+                            >
+                              {[
+                                { color: "#10b981" },
+                                { color: "#f59e0b" },
+                                { color: "#f97316" },
+                                { color: "#ef4444" },
+                              ].map((entry, index) => (
+                                <Cell 
+                                  key={`cell-${index}`} 
+                                  fill={entry.color}
+                                  stroke="#fff"
+                                  strokeWidth={1}
+                                />
+                              ))}
+                            </Pie>
+                            <Tooltip
+                              content={({ active, payload }) => {
+                                if (active && payload && payload.length) {
+                                  const data = payload[0].payload;
+                                  return (
+                                    <div className="bg-white p-3 rounded-lg shadow-lg border border-gray-200">
+                                      <p className="font-semibold text-gray-800">{data.name}</p>
+                                      <p className="text-sm text-gray-600">{data.description}</p>
+                                      <p className="font-medium text-gray-900 mt-1">
+                                        {data.value.toLocaleString()} students
+                                      </p>
+                                      <p className="text-xs text-gray-500">
+                                        {((data.value / state.analysisData.summaryStatistics.totalStudents) * 100).toFixed(1)}% of total
+                                      </p>
+                                    </div>
+                                  );
+                                }
+                                return null;
+                              }}
+                            />
+                            <Legend
+layout={legendLayout}
+align={legendAlign}
+verticalAlign={legendVerticalAlign}
+wrapperStyle={legendWrapperStyle}
+iconSize={legendIconSize}
+                              formatter={(value, entry: any) => {
+                                const cleanValue = value.toString().replace(/\([^)]*\)/g, '').trim();
+                                return <span className="text-gray-700">{cleanValue}</span>;
+                              }}
+                            />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
               </div>
 
               {/* Intelligence & Notifications - Move this before AI Insights */}
@@ -1794,7 +1843,7 @@ const IntelligenceDashboard: React.FC = () => {
                   onClick={() => setInsightsExpanded(!insightsExpanded)}
                 >
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-lg font-semibold flex items-center gap-2">
+                    <CardTitle className="text-lg font-semibold text-gray-800 flex items-center gap-2">
                       <Brain className="w-5 h-5 text-blue-600" />
                       🧠 AI-Powered Insights
                     </CardTitle>

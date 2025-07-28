@@ -34,8 +34,8 @@ import type {
   AlertNotification,
   SimulationState,
   ProjectedOutcome,
-} from "../types/dashboard-types";
-import { AI_STRATEGIES, formatTextWithHighlights } from "../utils/dashboard-utils";
+} from './dashboard-types';
+import { AI_STRATEGIES, formatTextWithHighlights } from './dashboard-utils';
 
 // Enhanced AI Processing Animation Component
 export const AIProcessingAnimation: React.FC<{
@@ -285,13 +285,13 @@ export const GlobalRiskOverviewCard: React.FC<{ analysisData: AnalysisData }> = 
             <div className="text-2xl font-bold text-orange-600">
               {atRiskStudents.toLocaleString()}
             </div>
-            <div className="text-sm text-gray-600">Students At Risk</div>
+            <div className="text-sm text-gray-600">Students Requiring Tiered Support”</div>
           </div>
           <div className="text-center">
             <div
               className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium border ${riskInfo.color}`}
             >
-              {riskInfo.level === "Critical" ? "At Risk" : `${riskInfo.level} Risk`} ({riskPercentage.toFixed(1)}%)
+              {riskInfo.level === "Critical" ? "Students Requiring Tiered Support" : `${riskInfo.level} Risk`} ({riskPercentage.toFixed(1)}%)
             </div>
           </div>
         </div>

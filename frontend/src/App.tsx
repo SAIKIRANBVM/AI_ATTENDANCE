@@ -86,7 +86,7 @@ function App() {
                     element={<Predictions />}
                   />
                   <Route
-                    path="/ai_attendance_dashboard/intelligence"
+                    path="/ai_attendance_dashboard/alerts"
                     element={<IntelligenceDashboard />}
                   />
                   {/* Add more routes as needed */}
