@@ -8,6 +8,7 @@ from sklearn.decomposition import PCA
 from sklearn.ensemble import IsolationForest
 from scipy import stats
 import re
+from backend.app.config import app_config
 
 def generate_ai_insights(
     df: pd.DataFrame, 
@@ -171,18 +172,18 @@ class AIInsightGenerator:
             skewness = stats.skew(self.df['Predicted_Attendance'])
             kurtosis = stats.kurtosis(self.df['Predicted_Attendance'])
             
-            if skewness < -0.5:
+            if skewness < app_config.SKEWNESS_LEFT:
                 pattern = "left-skewed with many high performers"
                 action = "investigate what's working well to replicate success"
                 insights.append(self._create_insight('positive', pattern, action))
-            elif skewness > 0.5:
+            elif skewness > app_config.SKEWNESS_RIGHT:
                 pattern = "right-skewed with concerning low-attendance concentration"
                 action = "implement targeted interventions for struggling students"
                 insights.append(self._create_insight('concern', pattern, action))
             
             # Variance analysis
             cv = self.df['Predicted_Attendance'].std() / self.df['Predicted_Attendance'].mean()
-            if cv > 0.3:
+            if cv > app_config.VARIANCE_CV_THRESHOLD:
                 pattern = f"high attendance variability (CV: {cv:.2f}) indicating diverse student needs"
                 action = "develop differentiated support strategies"
                 insights.append(self._create_insight('opportunity', pattern, action))
@@ -212,7 +213,7 @@ class AIInsightGenerator:
             # Attendance trend prediction
             if 'Predicted_Attendance' in self.df.columns:
                 # Create synthetic time series for trend analysis
-                attendance_groups = pd.qcut(self.df['Predicted_Attendance'], q=5, labels=['Critical', 'Low', 'Moderate', 'Good', 'Excellent'])
+                attendance_groups = pd.qcut(self.df['Predicted_Attendance'], q=5, labels=app_config.ATTENDANCE_GROUP_LABELS)
                 group_transitions = self._analyze_group_transitions(attendance_groups)
                 
                 if 'declining' in group_transitions:
@@ -237,7 +238,7 @@ class AIInsightGenerator:
                 IQR = Q3 - Q1
                 
                 # Positive outliers (exceptionally high attendance)
-                exceptional_performers = self.df[self.df['Predicted_Attendance'] > Q3 + 1.5 * IQR]
+                exceptional_performers = self.df[self.df['Predicted_Attendance'] > Q3 + app_config.OUTLIER_IQR_MULTIPLIER * IQR]
                 if len(exceptional_performers) > 0:
                     avg_performance = exceptional_performers['Predicted_Attendance'].mean()
                     pattern = f"{len(exceptional_performers)} students demonstrate exceptional attendance patterns (avg: {avg_performance:.1f}%)"
@@ -245,7 +246,7 @@ class AIInsightGenerator:
                     insights.append(self._create_insight('positive', pattern, action))
                 
                 # Negative outliers (unusually low attendance)
-                concerning_outliers = self.df[self.df['Predicted_Attendance'] < Q1 - 1.5 * IQR]
+                concerning_outliers = self.df[self.df['Predicted_Attendance'] < Q1 - app_config.OUTLIER_IQR_MULTIPLIER * IQR]
                 if len(concerning_outliers) > 0:
                     pattern = f"{len(concerning_outliers)} students exhibit anomalous low-attendance patterns requiring investigation"
                     action = "conduct comprehensive case studies and develop intensive support protocols"
@@ -417,7 +418,7 @@ class AIInsightGenerator:
         scored_insights.sort(key=lambda x: x[1], reverse=True)
         return [insight for insight, score in scored_insights]
     
-    def _create_insight(self, insight_type: str, pattern: str, action: str, confidence: int = 85) -> KeyInsight:
+    def _create_insight(self, insight_type: str, pattern: str, action: str, confidence: int = app_config.CONFIDENCE_DEFAULT) -> KeyInsight:
         """Create a formatted insight using NLP templates."""
         template = np.random.choice(self.insight_templates[insight_type])
         insight_text = template.format(detail=pattern, action=action)
@@ -518,9 +519,9 @@ class AIInsightGenerator:
                 percent = (count / total_students) * 100
                 insights.append(self._create_insight(
                     'concern',
-                    f"Tier 4 Students: {count} students ({percent:.1f}%) have attendance below 80% - needs intensive intervention",
+                    f"Tier 4 Students: {count} students ({percent:.1f}%) have attendance below {app_config.POLICY_TIER4_THRESHOLD}% - needs intensive intervention",
                     "Implement targeted support programs and monitor closely",
-                    confidence=85
+                    confidence=app_config.CONFIDENCE_TIER4
                 ))
             
             # Tier 3 Analysis
@@ -531,7 +532,7 @@ class AIInsightGenerator:
                     'concern',
                     f"Tier 3 Students: {count} students ({percent:.1f}%) have attendance between 80-90% - early intervention required",
                     "Provide additional support and monitor for improvement",
-                    confidence=85
+                    confidence=app_config.CONFIDENCE_DEFAULT
                 ))
             
             # Tier 2 Analysis
@@ -542,7 +543,7 @@ class AIInsightGenerator:
                     'opportunity',
                     f"Tier 2 Students: {count} students ({percent:.1f}%) have attendance between 90-95% - needs individualized prevention",
                     "Implement preventive measures to avoid regression",
-                    confidence=90
+                    confidence=app_config.CONFIDENCE_TIER2
                 ))
             
             # Tier 1 Analysis
@@ -551,9 +552,9 @@ class AIInsightGenerator:
                 percent = (count / total_students) * 100
                 insights.append(self._create_insight(
                     'positive',
-                    f"Tier 1 Students: {count} students ({percent:.1f}%) have attendance above 95% - no intervention needed",
+                    f"Tier 1 Students: {count} students ({percent:.1f}%) have attendance above {app_config.POLICY_TIER1_THRESHOLD}% - no intervention needed",
                     "Continue current successful strategies",
-                    confidence=95
+                    confidence=app_config.CONFIDENCE_TIER1
                 ))
             
             # Tier distribution overview
@@ -563,7 +564,7 @@ class AIInsightGenerator:
                     'prediction',
                     f"Tier Distribution: {tier_dist}",
                     "Allocate resources based on tier distribution",
-                    confidence=90
+                    confidence=app_config.CONFIDENCE_DEFAULT
                 ))
             
             return insights
@@ -606,7 +607,7 @@ class AIInsightGenerator:
         # Simulate group transitions
         transition_analysis = {}
         
-        critical_count = (groups == 'Critical').sum()
+        critical_count = (groups == app_config.ATTENDANCE_GROUP_LABELS[0]).sum() # 'Critical'
         if critical_count > 0:
             transition_analysis['declining'] = critical_count
             
@@ -677,12 +678,12 @@ class AIInsightGenerator:
                 tier_distribution = self.df['TIER'].value_counts(normalize=True) * 100
                 
                 # Check for policy thresholds
-                if 'Tier 4' in tier_distribution.index and tier_distribution['Tier 4'] > 10:
+                if 'Tier 4' in tier_distribution.index and tier_distribution['Tier 4'] > app_config.POLICY_TIER4_THRESHOLD:
                     pattern = f"policy compliance analysis shows {tier_distribution['Tier 4']:.1f}% Tier 4 students exceeding recommended threshold"
                     action = "review and intensify intervention protocols"
                     insights.append(self._create_insight('concern', pattern, action))
                 
-                if 'Tier 1' in tier_distribution.index and tier_distribution['Tier 1'] > 50:
+                if 'Tier 1' in tier_distribution.index and tier_distribution['Tier 1'] > app_config.POLICY_TIER1_THRESHOLD:
                     pattern = f"policy alignment shows {tier_distribution['Tier 1']:.1f}% Tier 1 students indicating strong foundational support"
                     action = "document and replicate successful strategies"
                     insights.append(self._create_insight('positive', pattern, action))
@@ -699,11 +700,11 @@ class AIInsightGenerator:
             school_avg = self.df['Predicted_Attendance'].mean()
             
             # Benchmark against typical thresholds
-            if school_avg > 88:
+            if school_avg > app_config.BENCHMARK_HIGH:
                 pattern = f"school performance ({school_avg:.1f}%) exceeds national benchmarks"
                 action = "share best practices with district network"
                 insights.append(self._create_insight('positive', pattern, action))
-            elif school_avg < 75:
+            elif school_avg < app_config.BENCHMARK_LOW:
                 pattern = f"school performance ({school_avg:.1f}%) below benchmark thresholds"
                 action = "implement comprehensive attendance improvement plan"
                 insights.append(self._create_insight('concern', pattern, action))
@@ -718,7 +719,7 @@ class AIInsightGenerator:
             if 'Total_Days_Enrolled' in self.df.columns:
                 enrollment_variance = self.df['Total_Days_Enrolled'].var()
                 
-                if enrollment_variance > 100:  # High variance in enrollment
+                if enrollment_variance > app_config.ENROLLMENT_VARIANCE_HIGH:  # High variance in enrollment
                     pattern = "enrollment pattern analysis reveals significant mid-year entry/exit activity"
                     action = "develop transition support protocols for new and transferring students"
                     return self._create_insight('opportunity', pattern, action)

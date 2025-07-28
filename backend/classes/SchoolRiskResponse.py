@@ -6,10 +6,16 @@ from backend.classes.SchoolRiskItem import SchoolRiskItem
     
 class SchoolRiskResponse(BaseModel):
     schools: List[SchoolRiskItem] = []
-    total_students: int = 0
-    average_risk: float = Field(0.0, ge=0, le=100)
-    average_risk_level: RiskLevel = Field(..., description="Overall risk level based on average risk percentage")
-    risk_distribution: dict[RiskLevel, int] = Field(
+    totalStudents: int = Field(0, alias="totalStudents")
+    averageRisk: float = Field(0.0, ge=0, le=100, alias="averageRisk")
+    averageRiskLevel: RiskLevel = Field(..., description="Overall risk level based on average risk percentage", alias="averageRiskLevel")
+    riskDistribution: dict[RiskLevel, int] = Field(
         default_factory=dict,
-        description="Count of schools in each risk level"
+        description="Count of schools in each risk level",
+        alias="riskDistribution"
     )
+
+    class Config:
+        allow_population_by_field_name = True
+        orm_mode = True
+        alias_generator = None

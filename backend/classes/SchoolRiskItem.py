@@ -3,11 +3,11 @@ from backend.classes.RiskLevel import RiskLevel
 
 
 class SchoolRiskItem(BaseModel):
-    school_id: str
-    school_name: str
-    risk_percentage: float = Field(..., ge=0, le=100)
-    student_count: int
-    risk_level: RiskLevel = Field(..., description="Risk level based on risk percentage")
+    schoolId: str = Field(..., alias="schoolId")
+    schoolName: str = Field(..., alias="schoolName")
+    riskPercentage: float = Field(..., ge=0, le=100, alias="riskPercentage")
+    studentCount: int = Field(..., alias="studentCount")
+    riskLevel: RiskLevel = Field(..., description="Risk level based on risk percentage", alias="riskLevel")
     
     @classmethod
     def calculate_risk_level(cls, risk_percentage: float) -> RiskLevel:
@@ -18,3 +18,8 @@ class SchoolRiskItem(BaseModel):
         elif risk_percentage >= 30:
             return RiskLevel.MEDIUM
         return RiskLevel.LOW
+
+    class Config:
+        allow_population_by_field_name = True
+        orm_mode = True
+        alias_generator = None
