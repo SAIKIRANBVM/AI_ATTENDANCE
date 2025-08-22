@@ -1,34 +1,66 @@
 import pandas as pd
 import numpy as np
-from backend.classes.Recommendation import Recommendation
+import sys
+from pathlib import Path
+from typing import List, Dict, Any
 
-def generate_ai_recommendations(df, shap_values=None, feature_names=None):
-    recommendations = []
+# Add the backend directory to the Python path
+backend_dir = str(Path(__file__).parent.parent.parent)
+if backend_dir not in sys.path:
+    sys.path.append(backend_dir)
+
+# Absolute imports
+from backend.classes.Recommendation import Recommendation
+from app.ml.recommendation_model import RecommendationModel
+
+def generate_ai_recommendations(df: pd.DataFrame, shap_values=None, feature_names=None) -> List[Recommendation]:
+    """
+    Generate AI-powered recommendations for student attendance improvement.
     
+    Args:
+        df: DataFrame containing student attendance data
+        shap_values: SHAP values for model interpretation (optional)
+        feature_names: List of feature names (optional)
+        
+    Returns:
+        List of Recommendation objects with AI-generated suggestions
+    """
+    # Ensure we have required columns
     if 'Attendance_Rate' not in df.columns:
         df['Attendance_Rate'] = (df['Total_Days_Present'] / df['Total_Days_Enrolled'] * 100).round(2)
     
-  
-    if 'DISTRICT_NAME' in df.columns and 'Predictions_District' in df.columns:
-        district_analysis = df.groupby('DISTRICT_NAME').agg({
-            'Predictions_District': 'mean',
-            'Attendance_Rate': 'mean',
-            'Total_Days_Unexcused_Absent': 'mean',
-            'STUDENT_ID': 'count'
-        }).rename(columns={'STUDENT_ID': 'student_count'})
+    # Initialize AI recommendation model
+    recommender = RecommendationModel()
+    
+    # Get AI-powered recommendations
+    ai_recommendations = recommender.get_recommendations(df)
+    
+    # Convert to the expected format
+    recommendations = []
+    
+    for rec in ai_recommendations:
+        # Format the recommendation message
+        risk_level = rec.get('risk_level', 'Unknown Risk')
+        student_count = rec.get('student_count', 0)
         
-      
-        district_analysis['performance_gap'] = district_analysis['Predictions_District'] - district_analysis['Attendance_Rate']
+        # Get the main recommendation
+        main_rec = rec.get('recommendation', 'Consider additional monitoring')
         
-     
-        underperforming_districts = district_analysis[district_analysis['performance_gap'] > 5].nlargest(3, 'performance_gap')
+        # Add key factors if available
+        key_factors = rec.get('key_factors', [])
+        if key_factors:
+            factors_text = "; ".join([f"{f['factor']}: {f['value']}" for f in key_factors[:2]])
+            details = f" (Key factors: {factors_text})"
+        else:
+            details = ""
         
-        for district, metrics in underperforming_districts.iterrows():
-            recommendations.append(
-                Recommendation(
-                    recommendation=f"🎯 AI ALERT: {district} district shows {metrics['performance_gap']:.1f}% prediction gap - implement district-wide attendance coaching program for {metrics['student_count']} students"
-                )
-            )
+        # Create the recommendation message
+        emoji = "🔵" if risk_level == 'Low' else "🟢" if risk_level == 'Moderate' \
+               else "🟡" if risk_level == 'High' else "🟠" if risk_level == 'Very High' else "🔴"
+        
+        message = f"{emoji} {risk_level.upper()} RISK: {main_rec}{details}. Affects {student_count} students."
+        
+        recommendations.append(Recommendation(recommendation=message))
     
     if 'SCHOOL_NAME' in df.columns and 'Predictions_School' in df.columns:
         school_analysis = df.groupby('SCHOOL_NAME').agg({

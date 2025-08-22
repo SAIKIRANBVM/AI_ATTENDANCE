@@ -1,7 +1,8 @@
 import pandas as pd
 
-from backend.app.utils.logger import logger
-from backend.app.data_store import data_store
+# Relative imports
+from ..utils.logger import logger
+from ..data_store import data_store
 
 
 

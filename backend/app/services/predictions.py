@@ -1,16 +1,23 @@
 import pandas as pd
-from backend.app.config import (
+import os
+import sys
+
+# Add the backend directory to the Python path
+backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+if backend_dir not in sys.path:
+    sys.path.append(backend_dir)
+
+# Use absolute imports
+from classes import AttendanceValues, StudentMetrics, StudentTrend, DataRequest, DataResponse
+
+# Use relative imports for other modules
+from ..config import (
     year_config,
     get_current_year,
     get_predicted_year,
     get_historical_years,
     YearConfig
 )
-from backend.classes.AttendanceValues import AttendanceValues
-from backend.classes.StudentMetrics import StudentMetrics
-from backend.classes.StudentTrend import StudentTrend
-from backend.classes.DataRequest import DataRequest
-from backend.classes.DataResponse import DataResponse
 
 PRESENT_COL  = "Total_Days_Present"
 ENROLLED_COL  = "Total_Days_Enrolled"
@@ -122,7 +129,7 @@ def load_and_process_data() -> None:
     global df, cached_students, cached_districts, cached_schools
     cfg = YearConfig()
     df = pd.read_parquet(cfg.predictions_data_path)
-    year_config.refresh_config()
+    year_config.refresh()
 
     hist, _ = _subset_pairs(df)
     latest_hist = (
@@ -198,11 +205,7 @@ def get_all_districts_summary() -> DataResponse:
         previousAttendance = prev_att,
         predictedAttendance = pred_att,
         chronicAbsenceRate= chronic_absence_rate,
-        predictedValues = AttendanceValues(
-            year=str(get_predicted_year()),
-            predictedAttendance=pred_att,
-            totalDays=total_days,
-        ),
+        predictedValues = AttendanceValues(year=str(get_predicted_year()), predictedAttendance=pred_att, totalDays=total_days),
         metrics=metrics,
         trends=trends,
     )
@@ -236,9 +239,7 @@ def get_district_summary(req: DataRequest) -> DataResponse:
         previousAttendance = prev_att,
         predictedAttendance = pred_att,
         chronicAbsenceRate= chronic_absence_rate,
-        predictedValues = AttendanceValues(
-            year=str(get_predicted_year()), predictedAttendance=pred_att, totalDays=total_days
-        ),
+        predictedValues = AttendanceValues(year=str(get_predicted_year()), predictedAttendance=pred_att, totalDays=total_days),
         metrics=metrics,
         trends=trends,
     )
@@ -269,9 +270,7 @@ def get_school_summary(req: DataRequest) -> DataResponse:
         previousAttendance = prev_att,
         predictedAttendance = pred_att,
         chronicAbsenceRate= chronic_absence_rate,
-        predictedValues = AttendanceValues(
-            year=str(get_predicted_year()), predictedAttendance=pred_att, totalDays=total_days
-        ),
+        predictedValues = AttendanceValues(year=str(get_predicted_year()), predictedAttendance=pred_att, totalDays=total_days),
         metrics=metrics,
         trends=trends,
     )
@@ -304,9 +303,7 @@ def get_grade_summary(req: DataRequest) -> DataResponse:
         previousAttendance = prev_att,
         predictedAttendance = pred_att,
         chronicAbsenceRate= chronic_absence_rate,
-        predictedValues = AttendanceValues(
-            year=str(get_predicted_year()), predictedAttendance=pred_att, totalDays=total_days
-        ),
+        predictedValues = AttendanceValues(year=str(get_predicted_year()), predictedAttendance=pred_att, totalDays=total_days),
         metrics=metrics,
         trends=trends,
     )
@@ -360,9 +357,7 @@ def get_student_summary(req: DataRequest) -> DataResponse:
         previousAttendance = prev_att,
         predictedAttendance = pred_att,
         chronicAbsenceRate = 0,
-        predictedValues = AttendanceValues(
-            year=str(get_predicted_year()), predictedAttendance=pred_att, totalDays=total_days
-        ),
+        predictedValues = AttendanceValues(year=str(get_predicted_year()), predictedAttendance=pred_att, totalDays=total_days),
         metrics=metrics,
         trends=trends,
     )

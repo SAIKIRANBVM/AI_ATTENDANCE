@@ -1,6 +1,8 @@
 import pandas as pd
 import numpy as np
-from backend.classes.KeyInsight import KeyInsight
+
+# Relative imports
+from ..classes.KeyInsight import KeyInsight
 
 def generate_ai_insights(df, shap_values=None, feature_names=None):
     insights = []

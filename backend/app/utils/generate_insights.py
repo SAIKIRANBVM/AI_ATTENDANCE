@@ -1,13 +1,24 @@
 import pandas as pd
 import numpy as np
+import sys
+import re
+from pathlib import Path
 from typing import Optional, List, Dict, Tuple
+
+# Add the backend directory to the Python path
+backend_dir = str(Path(__file__).parent.parent.parent)
+if backend_dir not in sys.path:
+    sys.path.append(backend_dir)
+
+# Absolute imports
 from backend.classes.KeyInsight import KeyInsight
+
+# ML imports
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from sklearn.ensemble import IsolationForest
 from scipy import stats
-import re
 
 def generate_ai_insights(
     df: pd.DataFrame, 
@@ -18,8 +29,7 @@ def generate_ai_insights(
     
     if df.empty:
         return []
-    
-    # Create predicted attendance if not present
+  
     if 'Predicted_Attendance' not in df.columns:
         if 'Total_Days_Present' in df.columns and 'Total_Days_Enrolled' in df.columns:
             mask = df['Total_Days_Enrolled'] > 0
@@ -28,60 +38,36 @@ def generate_ai_insights(
         else:
             return []
     
-    # Initialize AI insight generator
     ai_generator = AIInsightGenerator(df, shap_values, feature_names)
-    
-    # Generate comprehensive AI insights
     insights = []
     
-    # 1. Generate positive insights first
     insights.extend(ai_generator.generate_positive_insights())
-    
-    # 2. Add tier analysis insights
     insights.extend(ai_generator.generate_tier_analysis())
-    
-    # 3. Behavioral Pattern Analysis
     insights.extend(ai_generator.generate_behavioral_patterns())
-    
-    # 4. Predictive Risk Assessment
     insights.extend(ai_generator.generate_risk_predictions())
-    
-    # 5. Anomaly Detection Insights
     insights.extend(ai_generator.generate_anomaly_insights())
-    
-    # 6. Correlation Intelligence
     insights.extend(ai_generator.generate_correlation_insights())
-    
-    # 7. Cluster-Based Intelligence
     insights.extend(ai_generator.generate_cluster_insights())
-    
-    # 8. Trend Analysis
     insights.extend(ai_generator.generate_trend_insights())
-    
-    # 9. Performance Optimization
     insights.extend(ai_generator.generate_optimization_insights())
-    
-    # 10. Contextual Intelligence
     insights.extend(ai_generator.generate_contextual_insights())
     
-    # Dynamic insight prioritization using NLP scoring
     prioritized_insights = ai_generator.prioritize_insights(insights)
     
-    # Ensure we have a good mix of positive and other insights
     final_insights = []
     positive_added = 0
     other_added = 0
     
     for insight in prioritized_insights:
         if any(keyword in insight.insight for keyword in ['🌟', '✨', '🏆', '🎯', '✅']):
-            if positive_added < 4:  # Ensure at least 4 positive insights
+            if positive_added < 4:
                 final_insights.append(insight)
                 positive_added += 1
-        elif other_added < 12:  # Add up to 12 other insights
+        elif other_added < 12:
             final_insights.append(insight)
             other_added += 1
             
-        if len(final_insights) >= 16:  # Total max insights
+        if len(final_insights) >= 16:
             break
     
     return final_insights
@@ -95,10 +81,10 @@ class AIInsightGenerator:
         self.feature_names = feature_names
         self.total_students = len(df)
         
-        # Prepare features for ML analysis
+       
         self.ml_features = self._prepare_ml_features()
         
-        # NLP-based insight templates
+        
         self.insight_templates = {
             'positive': [
                 "🌟 EXCELLENCE: {detail} - {action}",
@@ -138,19 +124,18 @@ class AIInsightGenerator:
         """Prepare features for machine learning analysis."""
         features = pd.DataFrame()
         
-        # Numerical features
+    
         numeric_cols = self.df.select_dtypes(include=[np.number]).columns
         for col in numeric_cols:
             if col in self.df.columns and not self.df[col].isnull().all():
                 features[col] = self.df[col].fillna(self.df[col].median())
         
-        # Categorical features (encoded)
+        
         categorical_cols = ['TIER', 'STUDENT_GRADE_LEVEL']
         for col in categorical_cols:
             if col in self.df.columns:
                 features[f'{col}_encoded'] = pd.factorize(self.df[col])[0]
-        
-        # Derived features
+     
         if 'Total_Days_Present' in self.df.columns and 'Total_Days_Enrolled' in self.df.columns:
             features['attendance_ratio'] = features.get('Total_Days_Present', 0) / features.get('Total_Days_Enrolled', 1)
         
@@ -164,10 +149,10 @@ class AIInsightGenerator:
         insights = []
         
         try:
-            # Statistical distribution analysis
+           
             attendance_stats = self.df['Predicted_Attendance'].describe()
             
-            # Identify distribution patterns
+           
             skewness = stats.skew(self.df['Predicted_Attendance'])
             kurtosis = stats.kurtosis(self.df['Predicted_Attendance'])
             
@@ -180,7 +165,7 @@ class AIInsightGenerator:
                 action = "implement targeted interventions for struggling students"
                 insights.append(self._create_insight('concern', pattern, action))
             
-            # Variance analysis
+          
             cv = self.df['Predicted_Attendance'].std() / self.df['Predicted_Attendance'].mean()
             if cv > 0.3:
                 pattern = f"high attendance variability (CV: {cv:.2f}) indicating diverse student needs"
@@ -198,7 +183,7 @@ class AIInsightGenerator:
         
         try:
             if len(self.ml_features) > 0:
-                # Use Isolation Forest for anomaly detection
+               
                 iso_forest = IsolationForest(contamination=0.1, random_state=42)
                 anomalies = iso_forest.fit_predict(self.ml_features)
                 
@@ -209,9 +194,9 @@ class AIInsightGenerator:
                     action = "conduct individualized assessments and create personalized intervention plans"
                     insights.append(self._create_insight('prediction', pattern, action))
             
-            # Attendance trend prediction
+           
             if 'Predicted_Attendance' in self.df.columns:
-                # Create synthetic time series for trend analysis
+               
                 attendance_groups = pd.qcut(self.df['Predicted_Attendance'], q=5, labels=['Critical', 'Low', 'Moderate', 'Good', 'Excellent'])
                 group_transitions = self._analyze_group_transitions(attendance_groups)
                 
@@ -230,13 +215,13 @@ class AIInsightGenerator:
         insights = []
         
         try:
-            # Detect outliers in attendance patterns
+           
             if 'Predicted_Attendance' in self.df.columns:
                 Q1 = self.df['Predicted_Attendance'].quantile(0.25)
                 Q3 = self.df['Predicted_Attendance'].quantile(0.75)
                 IQR = Q3 - Q1
                 
-                # Positive outliers (exceptionally high attendance)
+              
                 exceptional_performers = self.df[self.df['Predicted_Attendance'] > Q3 + 1.5 * IQR]
                 if len(exceptional_performers) > 0:
                     avg_performance = exceptional_performers['Predicted_Attendance'].mean()
@@ -244,7 +229,7 @@ class AIInsightGenerator:
                     action = "analyze their success factors and create mentorship programs"
                     insights.append(self._create_insight('positive', pattern, action))
                 
-                # Negative outliers (unusually low attendance)
+              
                 concerning_outliers = self.df[self.df['Predicted_Attendance'] < Q1 - 1.5 * IQR]
                 if len(concerning_outliers) > 0:
                     pattern = f"{len(concerning_outliers)} students exhibit anomalous low-attendance patterns requiring investigation"
@@ -262,15 +247,15 @@ class AIInsightGenerator:
         
         try:
             if len(self.ml_features) > 1:
-                # Calculate correlation matrix
+             
                 corr_matrix = self.ml_features.corr()
                 
-                # Find strong correlations with attendance
+        
                 if 'Predicted_Attendance' in corr_matrix.columns:
                     attendance_corr = corr_matrix['Predicted_Attendance'].abs().sort_values(ascending=False)
                     
-                    # Identify top correlations
-                    top_correlations = attendance_corr.head(4)[1:]  # Exclude self-correlation
+                 
+                    top_correlations = attendance_corr.head(4)[1:]  
                     
                     for feature, corr_value in top_correlations.items():
                         if corr_value > 0.3:
@@ -279,7 +264,7 @@ class AIInsightGenerator:
                             action = f"leverage {feature} as a key intervention point"
                             insights.append(self._create_insight('opportunity', pattern, action))
             
-            # Cross-feature correlation analysis
+       
             if 'TIER' in self.df.columns and 'STUDENT_GRADE_LEVEL' in self.df.columns:
                 tier_grade_analysis = self._analyze_tier_grade_interaction()
                 if tier_grade_analysis:
@@ -296,17 +281,16 @@ class AIInsightGenerator:
         
         try:
             if len(self.ml_features) > 2:
-                # Perform clustering analysis
+             
                 scaler = StandardScaler()
                 scaled_features = scaler.fit_transform(self.ml_features)
                 
-                # Optimal number of clusters using elbow method
+               
                 optimal_k = self._find_optimal_clusters(scaled_features)
                 
                 kmeans = KMeans(n_clusters=optimal_k, random_state=42)
                 clusters = kmeans.fit_predict(scaled_features)
-                
-                # Analyze cluster characteristics
+          
                 cluster_analysis = self._analyze_clusters(clusters)
                 
                 for cluster_id, characteristics in cluster_analysis.items():
@@ -327,15 +311,15 @@ class AIInsightGenerator:
         insights = []
         
         try:
-            # Simulate time-based trends (in real scenario, you'd have actual time series data)
+
             if 'Predicted_Attendance' in self.df.columns:
-                # Create artificial time segments for trend analysis
+              
                 df_sorted = self.df.sort_values('Predicted_Attendance')
                 segments = np.array_split(df_sorted, 5)
                 
                 segment_means = [segment['Predicted_Attendance'].mean() for segment in segments]
                 
-                # Analyze trend pattern
+                
                 if len(segment_means) > 1:
                     trend_slope = np.polyfit(range(len(segment_means)), segment_means, 1)[0]
                     
@@ -345,7 +329,7 @@ class AIInsightGenerator:
                         action = "adjust intervention strategies based on trend trajectory"
                         insights.append(self._create_insight('prediction', pattern, action))
             
-            # Seasonal pattern simulation
+        
             if 'Total_Days_Enrolled' in self.df.columns:
                 enrollment_patterns = self._analyze_enrollment_patterns()
                 if enrollment_patterns:
@@ -361,7 +345,7 @@ class AIInsightGenerator:
         insights = []
         
         try:
-            # Feature importance analysis (if SHAP values available)
+
             if self.shap_values is not None and self.feature_names is not None:
                 feature_importance = np.abs(self.shap_values).mean(axis=0)
                 top_features = np.argsort(feature_importance)[-3:][::-1]
@@ -372,8 +356,7 @@ class AIInsightGenerator:
                     pattern = f"optimization analysis identifies {optimization_potential['impact']}% potential improvement"
                     action = f"focus on {optimization_potential['key_factors']} for maximum impact"
                     insights.append(self._create_insight('opportunity', pattern, action))
-            
-            # Resource allocation optimization
+       
             if 'TIER' in self.df.columns:
                 resource_optimization = self._analyze_resource_allocation()
                 if resource_optimization:
@@ -389,13 +372,12 @@ class AIInsightGenerator:
         insights = []
         
         try:
-            # Policy compliance analysis
+            
             if 'TIER' in self.df.columns:
                 policy_analysis = self._analyze_policy_compliance()
                 if policy_analysis:
                     insights.extend(policy_analysis)
-            
-            # Best practice benchmarking
+         
             benchmarking_insights = self._generate_benchmarking_insights()
             if benchmarking_insights:
                 insights.extend(benchmarking_insights)
@@ -413,7 +395,7 @@ class AIInsightGenerator:
             score = self._calculate_insight_score(insight.insight)
             scored_insights.append((insight, score))
         
-        # Sort by score (descending) and return insights
+        
         scored_insights.sort(key=lambda x: x[1], reverse=True)
         return [insight for insight, score in scored_insights]
     
@@ -422,7 +404,7 @@ class AIInsightGenerator:
         template = np.random.choice(self.insight_templates[insight_type])
         insight_text = template.format(detail=pattern, action=action)
         
-        # Add confidence score for tier analysis
+     
         if 'tier_analysis' in pattern.lower():
             insight_text += f"\n\n✅ {confidence}% Confidence"
             
@@ -437,8 +419,7 @@ class AIInsightGenerator:
             kmeans = KMeans(n_clusters=k, random_state=42)
             kmeans.fit(data)
             inertias.append(kmeans.inertia_)
-        
-        # Simple elbow detection
+      
         if len(inertias) > 2:
             diffs = np.diff(inertias)
             diff_diffs = np.diff(diffs)
@@ -452,7 +433,7 @@ class AIInsightGenerator:
         insights = []
         
         try:
-            # Overall attendance rate
+            
             if 'Predicted_Attendance' in self.df.columns:
                 avg_attendance = self.df['Predicted_Attendance'].mean()
                 if avg_attendance > 90:
@@ -462,7 +443,7 @@ class AIInsightGenerator:
                         "Celebrate this achievement and identify best practices to maintain this high standard"
                     ))
                 
-                # Top performers
+               
                 top_performers = self.df[self.df['Predicted_Attendance'] > 95]
                 if len(top_performers) > 0:
                     top_percent = (len(top_performers) / len(self.df)) * 100
@@ -471,8 +452,7 @@ class AIInsightGenerator:
                         f"{len(top_performers)} students ({top_percent:.1f}% of total) maintain excellent attendance above 95%",
                         "Recognize these students and learn from their attendance patterns"
                     ))
-            
-            # Tier 1 students
+        
             if 'TIER' in self.df.columns:
                 tier1 = self.df[self.df['TIER'] == 'Tier 1']
                 if len(tier1) > 0:
@@ -483,7 +463,7 @@ class AIInsightGenerator:
                         "Continue current successful strategies that support these students"
                     ))
             
-            # Schools with high attendance
+           
             if 'SCHOOL_NAME' in self.df.columns and 'Predicted_Attendance' in self.df.columns:
                 school_avg = self.df.groupby('SCHOOL_NAME')['Predicted_Attendance'].mean()
                 top_schools = school_avg[school_avg > 90].sort_values(ascending=False)
@@ -512,7 +492,6 @@ class AIInsightGenerator:
             tier_counts = self.df['TIER'].value_counts()
             total_students = len(self.df)
             
-            # Tier 4 Analysis
             if 'Tier 4' in tier_counts:
                 count = tier_counts['Tier 4']
                 percent = (count / total_students) * 100
@@ -522,8 +501,7 @@ class AIInsightGenerator:
                     "Implement targeted support programs and monitor closely",
                     confidence=85
                 ))
-            
-            # Tier 3 Analysis
+       
             if 'Tier 3' in tier_counts:
                 count = tier_counts['Tier 3']
                 percent = (count / total_students) * 100
@@ -534,7 +512,7 @@ class AIInsightGenerator:
                     confidence=85
                 ))
             
-            # Tier 2 Analysis
+           
             if 'Tier 2' in tier_counts:
                 count = tier_counts['Tier 2']
                 percent = (count / total_students) * 100
@@ -545,7 +523,7 @@ class AIInsightGenerator:
                     confidence=90
                 ))
             
-            # Tier 1 Analysis
+            
             if 'Tier 1' in tier_counts:
                 count = tier_counts['Tier 1']
                 percent = (count / total_students) * 100
@@ -556,7 +534,7 @@ class AIInsightGenerator:
                     confidence=95
                 ))
             
-            # Tier distribution overview
+            
             if len(tier_counts) > 0:
                 tier_dist = ", ".join([f"{k}: {v} ({v/total_students*100:.1f}%)" for k, v in tier_counts.items()])
                 insights.append(self._create_insight(
@@ -603,7 +581,6 @@ class AIInsightGenerator:
     
     def _analyze_group_transitions(self, groups: pd.Series) -> Dict:
         """Analyze transitions between attendance groups."""
-        # Simulate group transitions
         transition_analysis = {}
         
         critical_count = (groups == 'Critical').sum()
@@ -617,7 +594,7 @@ class AIInsightGenerator:
         try:
             interaction_analysis = pd.crosstab(self.df['TIER'], self.df['STUDENT_GRADE_LEVEL'])
             
-            # Find the most concerning combination
+           
             if 'Tier 4' in interaction_analysis.index:
                 tier4_grades = interaction_analysis.loc['Tier 4']
                 most_affected_grade = tier4_grades.idxmax()
@@ -636,7 +613,7 @@ class AIInsightGenerator:
         """Calculate optimization potential based on feature importance."""
         try:
             if len(top_features) > 0:
-                # Simulate optimization potential
+                
                 impact_percentage = np.random.uniform(15, 35)
                 key_factors = ", ".join([self.feature_names[i] for i in top_features[:2]])
                 
@@ -676,7 +653,7 @@ class AIInsightGenerator:
             if 'TIER' in self.df.columns:
                 tier_distribution = self.df['TIER'].value_counts(normalize=True) * 100
                 
-                # Check for policy thresholds
+               
                 if 'Tier 4' in tier_distribution.index and tier_distribution['Tier 4'] > 10:
                     pattern = f"policy compliance analysis shows {tier_distribution['Tier 4']:.1f}% Tier 4 students exceeding recommended threshold"
                     action = "review and intensify intervention protocols"
@@ -697,8 +674,7 @@ class AIInsightGenerator:
         
         try:
             school_avg = self.df['Predicted_Attendance'].mean()
-            
-            # Benchmark against typical thresholds
+ 
             if school_avg > 88:
                 pattern = f"school performance ({school_avg:.1f}%) exceeds national benchmarks"
                 action = "share best practices with district network"
@@ -718,7 +694,7 @@ class AIInsightGenerator:
             if 'Total_Days_Enrolled' in self.df.columns:
                 enrollment_variance = self.df['Total_Days_Enrolled'].var()
                 
-                if enrollment_variance > 100:  # High variance in enrollment
+                if enrollment_variance > 100:  
                     pattern = "enrollment pattern analysis reveals significant mid-year entry/exit activity"
                     action = "develop transition support protocols for new and transferring students"
                     return self._create_insight('opportunity', pattern, action)
@@ -730,8 +706,7 @@ class AIInsightGenerator:
     def _calculate_insight_score(self, insight_text: str) -> float:
         """Calculate insight score using NLP-based analysis."""
         score = 0
-        
-        # Keyword importance scoring
+
         high_impact_keywords = ['CRITICAL', 'URGENT', 'EXCELLENT', 'OPPORTUNITY', 'PREDICTION']
         action_keywords = ['implement', 'develop', 'analyze', 'investigate', 'create']
         
@@ -742,13 +717,12 @@ class AIInsightGenerator:
         for keyword in action_keywords:
             if keyword in insight_text.lower():
                 score += 2
-        
-        # Length and complexity scoring
+       
         word_count = len(insight_text.split())
-        if 15 <= word_count <= 25:  # Optimal length
+        if 15 <= word_count <= 25:  
             score += 1
         
-        # Specificity scoring (presence of numbers)
+        
         if re.search(r'\d+', insight_text):
             score += 1
         

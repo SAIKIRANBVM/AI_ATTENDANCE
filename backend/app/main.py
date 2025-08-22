@@ -1,43 +1,79 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, status, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import ORJSONResponse
+from fastapi.responses import ORJSONResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
+import logging
+import traceback
+import time
 
-from backend.app.utils.loader import load_and_process
-from backend.app.data_store import data_store
-from backend.app.services.predictions import load_and_process_data
-from backend.app.services.prediction_service import PredictionService
-from backend.classes.FilterCriteria import FilterCriteria
-from backend.classes.AnalysisResponse import AnalysisResponse
-from backend.classes.FilterOptions import FilterOptions
-from backend.classes.DataRequest import DataRequest
-from backend.classes.GradeRiskResponse import GradeRiskResponse
-from backend.classes.SchoolRiskResponse import SchoolRiskResponse, SchoolRiskItem
-from backend.app.services import alerts
+# Relative imports
+import sys
+from pathlib import Path
 
+# Add the backend directory to the Python path
+backend_dir = str(Path(__file__).parent.parent)
+if backend_dir not in sys.path:
+    sys.path.append(backend_dir)
+
+# Local imports
+from classes.FilterCriteria import FilterCriteria
+from classes.AnalysisResponse import AnalysisResponse
+from classes.FilterOptions import FilterOptions
+from classes.DataRequest import DataRequest
+from classes.GradeRiskResponse import GradeRiskResponse
+from classes.SchoolRiskResponse import SchoolRiskResponse, SchoolRiskItem
+
+# App imports
+from app.utils.loader import load_and_process
+from app.data_store import data_store
+from app.services.predictions import load_and_process_data
+from app.services.prediction_service import PredictionService
+from app.services import alerts
+
+
+import os
+
+# Environment configuration
+DEBUG = os.getenv("DEBUG", "False").lower() == "true"
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
 
 app = FastAPI(
+    title="AI Attendance Dashboard API",
+    description="Production-ready API for attendance prediction and analysis",
+    version="1.0.0",
+    debug=DEBUG,
     default_response_class=ORJSONResponse,
-    )
+)
 
-origins = [
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",
-    "http://localhost:8080/alerts",
-    "http://127.0.0.1:8080/alerts",
-    "http://localhost:8081",
-    "http://127.0.0.1:8081",
-    "http://localhost:8081/alerts",
-    "http://127.0.0.1:8081/alerts", 
-    "https://best.bvm.ngrok.app/aip_aip/aip/FastAPIService/predictions/students"
-]
+# SECURITY: Get allowed origins from environment variables for production
+ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", 
+    "http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173"
+).split(",")
+
+# Development vs Production CORS setup
+IS_DEVELOPMENT = os.getenv("ENVIRONMENT", "development").lower() == "development"
+
+if IS_DEVELOPMENT:
+    # Development: Allow localhost origins only
+    origins = [
+        "http://localhost:3000",
+        "http://localhost:5173", 
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:5173",
+        "http://localhost:8080",
+        "http://127.0.0.1:8080"
+    ]
+    cors_origins = origins
+else:
+    # Production: Use environment-specified origins only
+    cors_origins = ALLOWED_ORIGINS
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins="*",                       
+    allow_origins=cors_origins,  # FIXED: No more wildcard "*"
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH",
-                "DELETE", "OPTIONS"],         
-    allow_headers=["Content-Type", "Authorization"]
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],         
+    allow_headers=["Content-Type", "Authorization", "X-Requested-With"]
 )
 
 
@@ -45,8 +81,14 @@ app.add_middleware(
 def bootstrap():
     load_and_process()
     load_and_process_data()
-    
 
+
+
+# Health check endpoint
+@app.get("/health")
+def health_check():
+    """Simple health check."""
+    return {"status": "healthy", "message": "API is running"}
 
 def ready():
     if data_store.df is None:

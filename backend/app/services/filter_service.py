@@ -1,8 +1,16 @@
 import pandas as pd
+import sys
 import time
+from pathlib import Path
 
-from backend.app.utils.logger import logger
-from backend.app.config import get_current_year
+# Add the backend directory to the Python path
+backend_dir = str(Path(__file__).parent.parent.parent)
+if backend_dir not in sys.path:
+    sys.path.append(backend_dir)
+
+# Absolute imports
+from app.utils.logger import logger
+from app.config import get_current_year
 
 
 class FilterService:

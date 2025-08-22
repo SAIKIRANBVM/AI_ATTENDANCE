@@ -7,9 +7,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import RobustScaler
 from sklearn.impute import SimpleImputer
 
-from backend.app.utils.logger import logger
-from backend.app.utils.model_file_utils import FileUtils
-from backend.app.data_store import data_store
+from app.utils.logger import logger
+from app.utils.model_file_utils import FileUtils
+from app.data_store import data_store
 
 class AnomalyDetector:
     def train_anomaly_detector(self, df, force_retrain=True):

@@ -8,9 +8,9 @@ from sklearn.compose import ColumnTransformer
 from sklearn.cluster import KMeans
 
 
-from backend.app.utils.logger import logger
-from backend.app.utils.model_file_utils import FileUtils
-from backend.app.data_store import data_store
+from app.utils.logger import logger
+from app.utils.model_file_utils import FileUtils
+from app.data_store import data_store
 
 
 class ClusterModel:

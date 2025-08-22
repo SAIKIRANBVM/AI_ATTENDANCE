@@ -6,8 +6,8 @@ from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.impute import SimpleImputer
 from sklearn.compose import ColumnTransformer
 
-from backend.app.utils.logger import logger
-from backend.app.utils.model_file_utils import FileUtils
+from app.utils.logger import logger
+from app.utils.model_file_utils import FileUtils
 
 
 class RiskModel:
