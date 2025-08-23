@@ -14,7 +14,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ReferenceLine,
 } from "recharts";
 
@@ -36,7 +35,7 @@ export const AttendanceTrend: React.FC<Props> = ({ data }) => (
       <CardDescription>Historical + 2025 Prediction</CardDescription>
     </CardHeader>
     <CardContent>
-      <div className="h-[300px]">
+      <div className="h-[340px]">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={data}
@@ -49,7 +48,6 @@ export const AttendanceTrend: React.FC<Props> = ({ data }) => (
               formatter={(v) => [`${v}%`, "Rate"]}
               labelFormatter={(l) => `Year: ${l}`}
             />
-            <Legend />
             <ReferenceLine y={90} stroke="#FF8A65" strokeDasharray="3 3" />
             <Line
               type="monotone"
@@ -63,16 +61,15 @@ export const AttendanceTrend: React.FC<Props> = ({ data }) => (
                 fontSize: 12,
                 fill: "#03787c",
               }}
-              
               dot={{
                 r: 5,
                 stroke: "var(--background)",
                 strokeWidth: 2,
-                fill: "#03787c"
+                fill: "#03787c",
               }}
               activeDot={{
                 r: 8,
-                fill: "#03787c"
+                fill: "#03787c",
               }}
             />
           </LineChart>

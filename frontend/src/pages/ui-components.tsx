@@ -270,7 +270,7 @@ export const GlobalRiskOverviewCard: React.FC<{ analysisData: AnalysisData }> = 
       <CardHeader className="bg-[#03787c] text-white">
         <CardTitle className="text-lg font-bold flex items-center gap-2">
           <Globe className="w-5 h-5" />
-          Global Risk Overview
+          Global Overview
         </CardTitle>
       </CardHeader>
       <CardContent className="p-6">
@@ -285,13 +285,13 @@ export const GlobalRiskOverviewCard: React.FC<{ analysisData: AnalysisData }> = 
             <div className="text-2xl font-bold text-orange-600">
               {atRiskStudents.toLocaleString()}
             </div>
-            <div className="text-sm text-gray-600">At-Risk Students</div>
+            <div className="text-sm text-gray-600">Students Requiring Tiered Support”</div>
           </div>
           <div className="text-center">
             <div
               className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium border ${riskInfo.color}`}
             >
-              {riskInfo.level} Risk ({riskPercentage.toFixed(1)}%)
+              {riskInfo.level === "Critical" ? "Students Requiring Tiered Support" : `${riskInfo.level} Risk`} ({riskPercentage.toFixed(1)}%)
             </div>
           </div>
         </div>

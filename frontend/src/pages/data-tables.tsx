@@ -3,7 +3,7 @@ import { AlertCircle, BarChart3, Search, ChevronLeft, ChevronRight, ArrowUpDown,
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import type { GradeRiskItem, DistrictSchoolRisk } from "../types/dashboard-types";
+import type { GradeRiskItem, DistrictSchoolRisk } from "./dashboard-types";
 import { AIProcessingAnimation } from "./ui-components";
 
 // Enhanced Grade Risk Table Component with sorting and better layout

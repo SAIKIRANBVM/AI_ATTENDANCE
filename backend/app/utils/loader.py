@@ -1,13 +1,12 @@
-# Relative imports
-from ..config import get_alerts_data_path, get_current_year
-from .logger import logger
-from ..data_store import data_store
-from .model_file_utils import FileUtils
-from .alerts_utils import al_utils
-from ..services.ai_predictions import apply_ai_predictions_to_dataset
-from ..ml.risk_model import RiskModel
-from ..ml.anomaly_detector import AnomalyDetector
-from ..ml.cluster_model import ClusterModel
+from backend.app.config import get_intelligence_data_path, get_current_year
+from backend.app.utils.logger import logger
+from backend.app.data_store import data_store
+from backend.app.utils.model_file_utils import FileUtils
+from backend.app.utils.intelligence_utils import al_utils
+from backend.app.services.ai_predictions import apply_ai_predictions_to_dataset
+from backend.app.ml.risk_model import RiskModel
+from backend.app.ml.anomaly_detector import AnomalyDetector
+from backend.app.ml.cluster_model import ClusterModel
 
 import time
 import pandas as pd
@@ -23,7 +22,7 @@ CLUSTER_MODEL = ClusterModel()
 
 def load_data() -> pd.DataFrame:
     try:
-        df = pd.read_parquet(get_alerts_data_path())
+        df = pd.read_parquet(get_intelligence_data_path())
         return df
     except Exception as e:
         print(f'Failed to load Data: {e}')

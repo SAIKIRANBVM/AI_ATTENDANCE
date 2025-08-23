@@ -12,6 +12,7 @@ from dataclasses import dataclass
 # Use absolute imports for better reliability
 import sys
 from pathlib import Path
+from backend.app.utils.intelligence_utils import al_utils
 
 # Add the backend directory to the Python path
 backend_dir = str(Path(__file__).parent.parent.parent)
@@ -22,6 +23,8 @@ from app.utils.alerts_utils import al_utils
 from app.services.filter_service import FilterService
 from backend.classes.SummaryStatistics import SummaryStatistics
 from backend.classes.AnalysisResponse import AnalysisResponse
+from backend.classes.Notifications import Notifications
+from dataclasses import dataclass
 from backend.classes.FilterCriteria import FilterCriteria
 from backend.classes.FilterOptions import FilterOptions
 from backend.classes.GradeResponse import GradeResponse
@@ -33,6 +36,11 @@ from app.data_store import data_store
 from app.utils.logger import logger
 from app.services.generation_service import GenerationService
 from app.services.report_service import ReportService
+from backend.app.config import get_current_year, app_config
+from backend.app.data_store import data_store
+from backend.app.utils.logger import logger
+from backend.app.services.generation_service import GenerationService
+from backend.app.services.report_service import ReportService
 
 # Import configuration for tier and risk level classification
 from app.config.metrics_config import (
@@ -88,76 +96,86 @@ def _generate_alerts_notifications(df: pd.DataFrame) -> AlertsNotification:
     """
     if 'Predictions' not in df.columns:
         logger.warning("No 'Predictions' column found in the DataFrame")
-        return AlertsNotification(
+        return AlertsNotification
+    
+
+
+
+# Constants for tier and risk level classification
+TIER_BINS = app_config.TIER_BINS
+TIER_LABELS = app_config.TIER_LABELS
+RISK_LEVEL_BINS = app_config.RISK_LEVEL_BINS
+RISK_LEVEL_LABELS = app_config.RISK_LEVEL_LABELS
+
+CURRENT_SCHOOL_YEAR = get_current_year()
+
+
+def _generate_intelligence_notifications(df: pd.DataFrame) -> Notifications:
+    if app_config.COLUMN_NAMES['predictions'] not in df.columns:
+        logger.warning("No 'Predictions' column found in the DataFrame")
+        return Notifications(
             totalBelow60=0,
             byDistrict=[],
             bySchool=[],
             byGrade=[]
         )
    
-    mask = (df['Predictions'] < 0.6).values
-    total_below_60 = int(mask.sum().item() if hasattr(mask.sum(), 'item') else int(mask.sum()))
-
+    mask = (df[app_config.COLUMN_NAMES['predictions']] < app_config.ATTENDANCE_THRESHOLDS['below_60']).values
+    total_below_60 = int(mask.sum().item() if hasattr(mask.sum(), 'item') else int(mask.sum())) # type: ignore
+   
     def safe_group_count(data, group_col, count_col='count'):
         if group_col not in data.columns:
             logger.warning(f"Column '{group_col}' not found for grouping")
             return []
-            
+           
         try:
             counts = data[mask].groupby(group_col).size().reset_index(name=count_col)
+           
             result = []
             
             for _, row in counts.iterrows():
                 group_value = row[group_col]
                 if hasattr(group_value, 'item'):
                     group_value = group_value.item()
-                
-                count_value = int(row[count_col].item() if hasattr(row[count_col], 'item') else row[count_col])
-                
+               
+                count_value = row[count_col]
+                if hasattr(count_value, 'item'):
+                    count_value = int(count_value.item())
+                else:
+                    count_value = int(count_value)
+               
+                # Handle potential NaN/None values
                 if pd.isna(group_value):
-                    continue  # Skip null/NA values
-                    
-                result.append((group_value, count_value))
-                
+                    group_value = None
+                   
+                result.append({
+                    group_col.lower().replace('_name', '').replace('student_', ''): group_value,
+                    'count': count_value
+                })
+               
             return result
-            
+           
         except Exception as e:
             logger.error(f"Error grouping by {group_col}: {str(e)}\n{traceback.format_exc()}")
             return []
-
-    # Process districts
-    district_data = safe_group_count(df, 'DISTRICT_NAME')
-    by_district = [
-        DistrictAlert(district=district, count=count)
-        for district, count in district_data
-    ]
-    
-    # Process schools
-    school_data = safe_group_count(df, 'SCHOOL_NAME')
-    by_school = [
-        SchoolAlert(school=school, count=count)
-        for school, count in school_data
-    ]
-    
-    # Process grades
-    grade_data = safe_group_count(df, 'STUDENT_GRADE_LEVEL')
-    by_grade = [
-        GradeAlert(grade_level=grade, count=count)
-        for grade, count in grade_data
-    ]
-
-    logger.info(f"Generated alerts: {total_below_60} students below 60% attendance")
-    logger.info(f"Districts with alerts: {len(by_district)}")
-    logger.info(f"Schools with alerts: {len(by_school)}")
-    logger.info(f"Grades with alerts: {len(by_grade)}")
-    
-    return AlertsNotification(
+   
+    # Group by district, school, and grade
+    by_district = safe_group_count(df, app_config.COLUMN_NAMES['district_name'])
+    by_school = safe_group_count(df, app_config.COLUMN_NAMES['school_name'])
+    by_grade = safe_group_count(df, app_config.COLUMN_NAMES['student_grade_level'], 'grade')
+   
+    # Log the results for debugging
+    logger.info(f"Generated intelligence: {total_below_60} students below 60% attendance")
+    logger.info(f"Districts with intelligence: {len(by_district)}")
+    logger.info(f"Schools with intelligence: {len(by_school)}")
+    logger.info(f"Grades with intelligence: {len(by_grade)}")
+   
+    return Notifications(
         totalBelow60=total_below_60,
         byDistrict=by_district,
         bySchool=by_school,
         byGrade=by_grade
     )
-
 
 def get_analysis(search_criteria: FilterCriteria):
     logger.info(f"Received analysis request with criteria: {search_criteria.dict()}")
@@ -187,7 +205,7 @@ def get_analysis(search_criteria: FilterCriteria):
             
             if not df.empty:
                 logger.info(f"Sample data (first row): {df.iloc[0].to_dict()}")
-                for col in ['DISTRICT_CODE', 'DISTRICT_NAME', 'SCHOOL_CODE', 'SCHOOL_NAME', 'GRADE_CODE', 'GRADE_LEVEL']:
+                for col in [app_config.COLUMN_NAMES['district_code'], app_config.COLUMN_NAMES['district_name'], app_config.COLUMN_NAMES['school_code'], app_config.COLUMN_NAMES['school_name'], app_config.COLUMN_NAMES['grade_code'], app_config.COLUMN_NAMES['grade_level']]:
                     if col in df.columns:
                         unique_vals = df[col].dropna().unique()
                         logger.info(f"Found {len(unique_vals)} unique values for {col}. First 5: {unique_vals[:5]}")
@@ -213,11 +231,12 @@ def get_analysis(search_criteria: FilterCriteria):
             raise HTTPException(status_code=404, detail=error_msg)
         
         total_students = len(df)
-   
-        if 'Predictions' in df.columns:
-            attendance_series = df['Predictions'] * 100
-        elif 'Predicted_Attendance' in df.columns:
-            attendance_series = df['Predicted_Attendance']
+        
+        # Get attendance data
+        if app_config.COLUMN_NAMES['predictions'] in df.columns:
+            attendance_series = df[app_config.COLUMN_NAMES['predictions']] * 100
+        elif app_config.COLUMN_NAMES['predicted_attendance'] in df.columns:
+            attendance_series = df[app_config.COLUMN_NAMES['predicted_attendance']]
         else:
             raise HTTPException(status_code=500, detail='No attendance data available in the dataset')
         
@@ -230,8 +249,21 @@ def get_analysis(search_criteria: FilterCriteria):
             right=False
         )
         
-    
-        alerts_notifications = _generate_alerts_notifications(df)
+        # Debug: Print the count of students in each tier
+        logger.info("Number of students in each tier:")
+        tier_counts = df['TIER'].value_counts().to_dict()
+        for tier, count in tier_counts.items():
+            logger.info(f"{tier}: {count} students")
+            
+        # Debug: Print the range of attendance percentages in each tier
+        for tier in ['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4']:
+            if tier in df['TIER'].values:
+                min_att = df[df['TIER'] == tier][app_config.COLUMN_NAMES['predictions']].min() * 100
+                max_att = df[df['TIER'] == tier][app_config.COLUMN_NAMES['predictions']].max() * 100
+                logger.info(f"{tier} attendance range: {min_att:.2f}% to {max_att:.2f}%")
+        
+        # Generate intelligence notifications
+        intelligence_notifications = _generate_intelligence_notifications(df)
         
         df['RISK_LEVEL'] = pd.cut(
             attendance_series,
@@ -248,13 +280,13 @@ def get_analysis(search_criteria: FilterCriteria):
         tier2 = int(tier_counts.get('Tier 2', 0))
         tier1 = int(tier_counts.get('Tier 1', 0))
         
-        below_85_mask = attendance_series < 85
+        below_85_mask = attendance_series < app_config.ATTENDANCE_THRESHOLDS['below_85']
         critical_risk_mask = df['RISK_LEVEL'] == 'Critical'
         below_85_students = int(below_85_mask.sum())
         critical_risk_students = int(critical_risk_mask.sum())
         
-        school_prediction = round(df['Predictions_School'].mean() * 100, 1) if 'Predictions_School' in df.columns and not df['Predictions_School'].isna().all() else None
-        grade_prediction = round(df['Predictions_Grade'].mean() * 100, 1) if 'Predictions_Grade' in df.columns and not df['Predictions_Grade'].isna().all() else None
+        school_prediction = round(df[app_config.COLUMN_NAMES['predictions_school']].mean() * 100, 1) if app_config.COLUMN_NAMES['predictions_school'] in df.columns and not df[app_config.COLUMN_NAMES['predictions_school']].isna().all() else None
+        grade_prediction = round(df[app_config.COLUMN_NAMES['predictions_grade']].mean() * 100, 1) if app_config.COLUMN_NAMES['predictions_grade'] in df.columns and not df[app_config.COLUMN_NAMES['predictions_grade']].isna().all() else None
         
         summary = SummaryStatistics(
             totalStudents=total_students, below85Students=below_85_students, 
@@ -269,17 +301,11 @@ def get_analysis(search_criteria: FilterCriteria):
         insights = GenerationService.generate_insights(df)
         recommendations = GenerationService.generate_recommendations(df)
         logger.info(f'AI analysis completed in {time.time() - start_time:.4f} seconds')
-        @dataclass
-        class AnalysisResponse:
-            summaryStatistics: SummaryStatistics
-            keyInsights: List[str]
-            recommendations: List[str]
-            intelligenceNotifications: Optional[Dict[str, Any]] = None
         return AnalysisResponse(
             summaryStatistics=summary, 
             keyInsights=insights, 
             recommendations=recommendations,
-            intelligenceNotifications=alerts_notifications
+            intelligenceNotifications=intelligence_notifications
         )
     except Exception as e:
         logger.error(f'Error in get_analysis: {str(e)}')
@@ -294,17 +320,17 @@ def get_filter_options():
         df = data_store.df
         district_map = {}
         
-        for (district_code, district_name), district_df in df.groupby(['DISTRICT_CODE', 'DISTRICT_NAME']): #type:ignore
+        for (district_code, district_name), district_df in df.groupby([app_config.COLUMN_NAMES['district_code'], app_config.COLUMN_NAMES['district_name']]): #type:ignore
             district_code, district_name = str(district_code).strip(), str(district_name).strip()
             schools_in_district = []
             logger.debug(f"Processing district: {district_name} (Code: {district_code})")
             
-            for (school_name, location_id), school_df in district_df.groupby(['SCHOOL_NAME', 'LOCATION_ID']):
+            for (school_name, location_id), school_df in district_df.groupby([app_config.COLUMN_NAMES['school_name'], app_config.COLUMN_NAMES['location_id']]):
                 school_name, school_code = str(school_name).strip(), str(location_id).strip()
                 logger.debug(f"  Processing school: {school_name} (ID: {school_code})")
                 
                 grades_in_school = []
-                for grade in school_df['STUDENT_GRADE_LEVEL'].dropna().unique():
+                for grade in school_df[app_config.COLUMN_NAMES['student_grade_level']].dropna().unique():
                     grade_str = str(grade).strip()
                     if not grade_str or grade_str.lower() == 'nan':
                         continue
@@ -392,23 +418,36 @@ def download_report(criteria: FilterCriteria, report_type: str):
             logger.warning(error_msg)
             raise HTTPException(status_code=404, detail=error_msg)
         
-        if 'Predictions' in df.columns:
-            df['Predicted_Attendance'] = df['Predictions'] * 100
-        elif 'Predicted_Attendance' not in df.columns:
+        if app_config.COLUMN_NAMES['predictions'] in df.columns:
+            df['Predicted_Attendance'] = df[app_config.COLUMN_NAMES['predictions']] * 100
+        elif app_config.COLUMN_NAMES['predicted_attendance'] not in df.columns:
             logger.error("No attendance data available in the dataset")
             raise HTTPException(status_code=500, detail='No attendance data available in the dataset. Please ensure the data contains either Predictions or Predicted_Attendance column.')
         
-        df['TIER'] = df['Predicted_Attendance'].apply(al_utils.assign_tiers)
+        df['TIER'] = df[app_config.COLUMN_NAMES['predictions']].apply(al_utils.assign_tiers)
+        
+        # Debug: Print the count of students in each tier
+        logger.info("Number of students in each tier:")
+        tier_counts = df['TIER'].value_counts().to_dict()
+        for tier, count in tier_counts.items():
+            logger.info(f"{tier}: {count} students")
+            
+        # Debug: Print the range of attendance percentages in each tier
+        for tier in ['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4']:
+            if tier in df['TIER'].values:
+                min_att = df[df['TIER'] == tier][app_config.COLUMN_NAMES['predictions']].min() * 100
+                max_att = df[df['TIER'] == tier][app_config.COLUMN_NAMES['predictions']].max() * 100
+                logger.info(f"{tier} attendance range: {min_att:.2f}% to {max_att:.2f}%")
         
         report_type = report_type.lower()
         logger.info(f"Generating {report_type} report...")
         
         if report_type == 'below_85':
-            report_df = df[df['Predicted_Attendance'] < 85].copy()
+            report_df = df[df[app_config.COLUMN_NAMES['predictions']] < app_config.ATTENDANCE_THRESHOLDS['below_85']].copy()
             logger.info(f"Found {len(report_df)} students with attendance below 85%")
             if len(report_df) == 0:
                 raise HTTPException(status_code=404, detail='No students found with attendance below 85% for the selected filters.')
-            report_df = report_df.sort_values('Predicted_Attendance')
+            report_df = report_df.sort_values(app_config.COLUMN_NAMES['predictions'])
             report_df = ReportService.generate_detailed_report(report_df)
             filename = f"CAR_REPORT_Chronic_Absenteeism_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
             
@@ -417,16 +456,34 @@ def download_report(criteria: FilterCriteria, report_type: str):
             logger.info(f"Found {len(report_df)} students in Tier 1 (≥95% attendance)")
             if len(report_df) == 0:
                 raise HTTPException(status_code=404, detail='No students found in Tier 1 (≥95% attendance) for the selected filters.')
-            report_df = report_df.sort_values('Predicted_Attendance', ascending=False)
+            report_df = report_df.sort_values(app_config.COLUMN_NAMES['predictions'], ascending=False)
             report_df = ReportService.generate_detailed_report(report_df)
             filename = f"tier1_attendance_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
-            
+        
+        elif report_type == 'tier2':
+            report_df = df[df['TIER'] == 'Tier 2'].copy()
+            logger.info(f"Found {len(report_df)} students in Tier 2 (90% to <95% attendance)")
+            if len(report_df) == 0:
+                raise HTTPException(status_code=404, detail='No students found in Tier 2 (90% to <95% attendance) for the selected filters.')
+            report_df = report_df.sort_values(app_config.COLUMN_NAMES['predictions'])
+            report_df = ReportService.generate_detailed_report(report_df)
+            filename = f"tier2_attendance_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+        
+        elif report_type == 'tier3':
+            report_df = df[df['TIER'] == 'Tier 3'].copy()
+            logger.info(f"Found {len(report_df)} students in Tier 3 (80% to <90% attendance)")
+            if len(report_df) == 0:
+                raise HTTPException(status_code=404, detail='No students found in Tier 3 (80% to <90% attendance) for the selected filters.')
+            report_df = report_df.sort_values(app_config.COLUMN_NAMES['predictions'])
+            report_df = ReportService.generate_detailed_report(report_df)
+            filename = f"tier3_attendance_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+        
         elif report_type == 'tier4':
             report_df = df[df['TIER'] == 'Tier 4'].copy()
             logger.info(f"Found {len(report_df)} students in Tier 4 (<80% attendance)")
             if len(report_df) == 0:
                 raise HTTPException(status_code=404, detail='No students found in Tier 4 (<80% attendance) for the selected filters.')
-            report_df = report_df.sort_values('Predicted_Attendance')
+            report_df = report_df.sort_values(app_config.COLUMN_NAMES['predictions'])
             report_df = ReportService.generate_detailed_report(report_df)
             filename = f"tier4_attendance_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
             
@@ -474,36 +531,36 @@ def get_schools(district: Optional[str] = None) -> List[SchoolResponse]:
     is_all = district is None or str(district).strip() in {"", "-1"}
     if is_all:
         group_df = (
-            df.groupby(["DISTRICT_CODE", "LOCATION_ID", "SCHOOL_NAME"], as_index=False)
+            df.groupby([app_config.COLUMN_NAMES['district_code'], app_config.COLUMN_NAMES['location_id'], app_config.COLUMN_NAMES['school_name']], as_index=False)
               .first()
         )
 
         return [
             SchoolResponse(
-                value=str(row["LOCATION_ID"]).strip(),
-                label=str(row["SCHOOL_NAME"]).strip(),
-                districtCode=str(row["DISTRICT_CODE"]).strip(),
+                value=str(row[app_config.COLUMN_NAMES['location_id']]).strip(),
+                label=str(row[app_config.COLUMN_NAMES['school_name']]).strip(),
+                districtCode=str(row[app_config.COLUMN_NAMES['district_code']]).strip(),
             )
             for _, row in group_df.iterrows()
         ]
 
     district = str(district).strip()
 
-    mask = df["DISTRICT_CODE"].astype(str).str.strip() == district
+    mask = df[app_config.COLUMN_NAMES['district_code']].astype(str).str.strip() == district
     if not mask.any():                 
         return []                     
 
     filtered_df = df.loc[mask]
 
     group_df = (
-        filtered_df.groupby(["LOCATION_ID", "SCHOOL_NAME"], as_index=False)
+        filtered_df.groupby([app_config.COLUMN_NAMES['location_id'], app_config.COLUMN_NAMES['school_name']], as_index=False)
                    .first()
     )
 
     return [
         SchoolResponse(
-            value=str(row["LOCATION_ID"]).strip(),
-            label=str(row["SCHOOL_NAME"]).strip(),
+            value=str(row[app_config.COLUMN_NAMES['location_id']]).strip(),
+            label=str(row[app_config.COLUMN_NAMES['school_name']]).strip(),
             districtCode=district,
         )
         for _, row in group_df.iterrows()
@@ -524,19 +581,19 @@ def get_grades(district: str | None = None, school: str | None = None) -> List[G
         
         if district:
             district = str(district).strip()
-            df = df[df['DISTRICT_CODE'].astype(str).str.strip() == district]
+            df = df[df[app_config.COLUMN_NAMES['district_code']].astype(str).str.strip() == district]
             
         if school:
             school = str(school).strip()
             location_id = school.split('-', 1)[1].strip() if '-' in school else school
             logger.debug(f"Filtering grades by school. Input: {school}, Extracted location_id: {location_id}")
-            df = df[df['LOCATION_ID'].astype(str).str.strip() == location_id]
+            df = df[df[app_config.COLUMN_NAMES['location_id']].astype(str).str.strip() == location_id]
             logger.debug(f"Found {len(df)} students matching location_id {location_id}")
         
         if len(df) == 0:
             return []
             
-        grade_col = 'STUDENT_GRADE_LEVEL' if 'STUDENT_GRADE_LEVEL' in df.columns else 'GRADE_LEVEL'
+        grade_col = app_config.COLUMN_NAMES['student_grade_level'] if app_config.COLUMN_NAMES['student_grade_level'] in df.columns else app_config.COLUMN_NAMES['grade_level']
         if grade_col not in df.columns:
             raise ValueError(f"Grade column '{grade_col}' not found in data")
         
@@ -612,30 +669,30 @@ def get_grade_risk_data(district: str | None = None, school: str | None = None) 
    
         if district:
             district = str(district).strip()
-            df = df[df['DISTRICT_CODE'].astype(str).str.strip() == district]
+            df = df[df[app_config.COLUMN_NAMES['district_code']].astype(str).str.strip() == district]
             
         if school:
             school = str(school).strip()
             location_id = school.split('-', 1)[1].strip() if '-' in school else school
-            df = df[df['LOCATION_ID'].astype(str).str.strip() == location_id]
+            df = df[df[app_config.COLUMN_NAMES['location_id']].astype(str).str.strip() == location_id]
         
         if df.empty:
             return GradeRiskResponse(
                 grades=[],
-                total_students=0,
-                average_risk=0.0,
-                average_risk_level=GradeRiskItem.calculate_risk_level(0.0),
-                risk_distribution={level: 0 for level in GradeRiskLevel}
+                totalStudents=0,
+                averageRisk=0.0,
+                averageRiskLevel=GradeRiskItem.calculate_risk_level(0.0),
+                riskDistribution={level: 0 for level in GradeRiskLevel}
             )
             
-        
-        grade_col = 'STUDENT_GRADE_LEVEL'
+        # Ensure we have the required columns
+        grade_col = app_config.COLUMN_NAMES['student_grade_level']
         if grade_col not in df.columns:
             raise ValueError(f"Required column '{grade_col}' not found in data")
         
       
         prediction_col = None
-        for col in ['Predictions', 'Predictions_Grade', 'Predictions_School', 'Predictions_District']:
+        for col in [app_config.COLUMN_NAMES['predictions'], app_config.COLUMN_NAMES['predictions_grade'], app_config.COLUMN_NAMES['predictions_school'], app_config.COLUMN_NAMES['predictions_district']]:
             if col in df.columns:
                 prediction_col = col
                 logger.info(f"Using prediction column: {prediction_col}")
@@ -643,7 +700,7 @@ def get_grade_risk_data(district: str | None = None, school: str | None = None) 
                 
         if prediction_col is None:
             logger.warning("No prediction columns found, using actual attendance data")
-            df['RISK_PERCENTAGE'] = (100 - (df['Total_Days_Present'] / df['Total_Days_Enrolled'] * 100).clip(0, 100)).round(2)
+            df['RISK_PERCENTAGE'] = (100 - (df[app_config.COLUMN_NAMES['total_days_present']] / df[app_config.COLUMN_NAMES['total_days_enrolled']] * 100).clip(0, 100)).round(2)
         else:
 
             df['RISK_PERCENTAGE'] = (100 - (df[prediction_col] * 100).clip(0, 100)).round(2)
@@ -687,9 +744,9 @@ def get_grade_risk_data(district: str | None = None, school: str | None = None) 
             
             grade_items.append(GradeRiskItem(
                 grade=grade_display,
-                risk_percentage=risk_percent,
-                student_count=student_count,
-                risk_level=risk_level
+                riskPercentage=risk_percent,
+                studentCount=student_count,
+                riskLevel=risk_level
             ))
             
            
@@ -713,10 +770,10 @@ def get_grade_risk_data(district: str | None = None, school: str | None = None) 
         
         return GradeRiskResponse(
             grades=grade_items,
-            total_students=total_students,
-            average_risk=avg_risk_rounded,
-            average_risk_level=avg_risk_level,
-            risk_distribution=risk_distribution
+            totalStudents=total_students,
+            averageRisk=avg_risk_rounded,
+            averageRiskLevel=avg_risk_level,
+            riskDistribution=risk_distribution
         )
         
     except Exception as e:
@@ -748,20 +805,20 @@ def get_school_risk_data(district: str | None = None) -> SchoolRiskResponse:
       
         if district:
             district = str(district).strip()
-            df = df[df['DISTRICT_CODE'].astype(str).str.strip() == district]
+            df = df[df[app_config.COLUMN_NAMES['district_code']].astype(str).str.strip() == district]
         
         if df.empty:
             return SchoolRiskResponse(
                 schools=[],
-                total_students=0,
-                average_risk=0.0,
-                average_risk_level=SchoolRiskItem.calculate_risk_level(0.0),
-                risk_distribution={level: 0 for level in SchoolRiskLevel}
+                totalStudents=0,
+                averageRisk=0.0,
+                averageRiskLevel=SchoolRiskItem.calculate_risk_level(0.0),
+                riskDistribution={level: 0 for level in SchoolRiskLevel}
             )
             
       
         prediction_col = None
-        for col in ['Predictions', 'Predictions_Grade', 'Predictions_School', 'Predictions_District']:
+        for col in [app_config.COLUMN_NAMES['predictions'], app_config.COLUMN_NAMES['predictions_grade'], app_config.COLUMN_NAMES['predictions_school'], app_config.COLUMN_NAMES['predictions_district']]:
             if col in df.columns:
                 prediction_col = col
                 logger.info(f"Using prediction column: {prediction_col}")
@@ -769,13 +826,13 @@ def get_school_risk_data(district: str | None = None) -> SchoolRiskResponse:
                 
         if prediction_col is None:
             logger.warning("No prediction columns found, using actual attendance data")
-            df['RISK_PERCENTAGE'] = (100 - (df['Total_Days_Present'] / df['Total_Days_Enrolled'] * 100).clip(0, 100)).round(2)
+            df['RISK_PERCENTAGE'] = (100 - (df[app_config.COLUMN_NAMES['total_days_present']] / df[app_config.COLUMN_NAMES['total_days_enrolled']] * 100).clip(0, 100)).round(2)
         else:
             
             df['RISK_PERCENTAGE'] = (100 - (df[prediction_col] * 100).clip(0, 100)).round(2)
         
-        
-        school_groups = df.groupby(['LOCATION_ID', 'SCHOOL_NAME']).agg({
+        # Group by school and calculate statistics
+        school_groups = df.groupby([app_config.COLUMN_NAMES['location_id'], app_config.COLUMN_NAMES['school_name']]).agg({
             'RISK_PERCENTAGE': 'mean',
             'STUDENT_ID': 'nunique'
         }).reset_index()
@@ -793,27 +850,28 @@ def get_school_risk_data(district: str | None = None) -> SchoolRiskResponse:
             risk_level = SchoolRiskItem.calculate_risk_level(risk_percent)
             
             school_items.append(SchoolRiskItem(
-                school_id=str(row['LOCATION_ID']),
-                school_name=row['SCHOOL_NAME'],
-                risk_percentage=risk_percent,
-                student_count=int(row['STUDENT_ID']),
-                risk_level=risk_level
+                schoolId=str(row[app_config.COLUMN_NAMES['location_id']]),
+                schoolName=row[app_config.COLUMN_NAMES['school_name']],
+                riskPercentage=risk_percent,
+                studentCount=int(row['STUDENT_ID']),
+                riskLevel=risk_level
             ))
-            
-        
+            # Update risk distribution
             risk_distribution[risk_level] += 1
         
-        school_items.sort(key=lambda x: x.risk_percentage, reverse=True)
-     
+        # Sort schools by risk percentage (highest risk first)
+        school_items.sort(key=lambda x: x.riskPercentage, reverse=True)
+        
+        # Calculate overall average risk level
         avg_risk_rounded = round(weighted_avg_risk, 2)
         avg_risk_level = SchoolRiskItem.calculate_risk_level(avg_risk_rounded)
         
         return SchoolRiskResponse(
             schools=school_items,
-            total_students=total_students,
-            average_risk=avg_risk_rounded,
-            average_risk_level=avg_risk_level,
-            risk_distribution=risk_distribution
+            totalStudents=total_students,
+            averageRisk=avg_risk_rounded,
+            averageRiskLevel=avg_risk_level,
+            riskDistribution=risk_distribution
         )
         
     except Exception as e:

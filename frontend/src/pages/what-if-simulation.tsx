@@ -10,15 +10,33 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
   PieChart,
   Pie,
   Cell,
+  Legend,
 } from "recharts";
 import type { AnalysisData, SimulationState, ProjectedOutcome } from "./dashboard-types";
 import { AI_STRATEGIES } from "./dashboard-utils";
-import { AIProcessingAnimation, CustomPieLabel } from "./ui-components";
+import { AIProcessingAnimation } from "./ui-components";
+
+// Simple window-size hook for responsive chart sizing
+function useWindowSize() {
+  const isClient = typeof window !== "undefined";
+  const [size, setSize] = React.useState({
+    width: isClient ? window.innerWidth : 1024,
+    height: isClient ? window.innerHeight : 768,
+  });
+
+  React.useEffect(() => {
+    if (!isClient) return;
+    const onResize = () => setSize({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [isClient]);
+
+  return size;
+}
 
 // What-If Simulation Component with AI Enhancements and Fixed Charts
 export const WhatIfSimulation: React.FC<{ analysisData: AnalysisData | null }> = ({
@@ -232,6 +250,22 @@ export const WhatIfSimulation: React.FC<{ analysisData: AnalysisData | null }> =
     }
   };
 
+  // --- Responsive chart sizing -------------------------------------------
+  const { width } = useWindowSize();
+  const isMobile = width < 640;
+  const pieOuter = isMobile ? 48 : 70;
+  const pieInner = isMobile ? 28 : 40;
+  const labelOffset = isMobile ? 8 : 16;
+  const legendLayout = isMobile ? "horizontal" : "vertical";
+  const legendAlign = isMobile ? "center" : "right";
+  const legendVAlign = isMobile ? "bottom" : "middle";
+  const legendStyle: React.CSSProperties = {
+    paddingLeft: isMobile ? 0 : 20,
+    fontSize: isMobile ? "10px" : "12px",
+    textAlign: isMobile ? "center" : "left",
+    width: isMobile ? "100%" : undefined,
+  };
+
   if (!analysisData) return null;
 
   // Prepare chart data with better formatting
@@ -366,7 +400,7 @@ export const WhatIfSimulation: React.FC<{ analysisData: AnalysisData | null }> =
                   <Card className="border-l-4 border-blue-400 bg-blue-50 hover:shadow-md transition-shadow">
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm font-medium text-gray-600">
-                        Current At-Risk Students
+                        Students Requiring Tiered Support
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -409,7 +443,7 @@ export const WhatIfSimulation: React.FC<{ analysisData: AnalysisData | null }> =
                   <Card className="border-l-4 border-purple-400 bg-purple-50 hover:shadow-md transition-shadow">
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm font-medium text-gray-600">
-                        Projected At-Risk
+                        Projected Support Needs
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -431,142 +465,169 @@ export const WhatIfSimulation: React.FC<{ analysisData: AnalysisData | null }> =
                 </div>
 
                 {/* Comparison Chart */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <div className="flex flex-col xl:flex-row gap-4 w-full">
                   {/* Bar Chart */}
-                  <Card className="border-l-4 border-blue-400 shadow-sm hover:shadow-md transition-shadow">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm font-medium">
-                        📊 Before & After Comparison
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="h-64">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
-                          data={[
-                            {
-                              name: "Tier 1",
-                              current:
-                                projectedOutcomes[0]?.currentStudents || 0,
-                              projected:
-                                projectedOutcomes[0]?.projectedStudents || 0,
-                              color: "#10b981",
-                            },
-                            {
-                              name: "Tier 2",
-                              current:
-                                projectedOutcomes[1]?.currentStudents || 0,
-                              projected:
-                                projectedOutcomes[1]?.projectedStudents || 0,
-                              color: "#059669",
-                            },
-                            {
-                              name: "Tier 3",
-                              current:
-                                projectedOutcomes[2]?.currentStudents || 0,
-                              projected:
-                                projectedOutcomes[2]?.projectedStudents || 0,
-                              color: "#d97706",
-                            },
-                            {
-                              name: "Tier 4",
-                              current:
-                                projectedOutcomes[3]?.currentStudents || 0,
-                              projected:
-                                projectedOutcomes[3]?.projectedStudents || 0,
-                              color: "#ea580c",
-                            },
-                          ]}
-                          margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
-                        >
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            stroke="#f0f0f0"
-                          />
-                          <XAxis dataKey="name" />
-                          <YAxis />
-                          <Tooltip
-                            formatter={(value: number) => [
-                              value.toLocaleString(),
-                              "Students",
-                            ]}
-                            labelFormatter={(label) => `${label} Students`}
-                          />
-                          <Legend />
-                          <Bar
-                            dataKey="current"
-                            name="Current"
-                            fill="#94a3b8"
-                            radius={[4, 4, 0, 0]}
-                            animationDuration={1000}
-                          />
-                          <Bar
-                            dataKey="projected"
-                            name="Projected"
-                            fill="#3b82f6"
-                            radius={[4, 4, 0, 0]}
-                            animationDuration={1200}
-                          />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </CardContent>
-                  </Card>
-
-                  {/* Fixed Donut Chart with Better Label Handling */}
-                  <Card className="border-l-4 border-green-400 shadow-sm hover:shadow-md transition-shadow">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm font-medium">
-                        📈 Risk Distribution
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="h-64 flex items-center justify-center">
-                      <div className="w-full h-full relative">
+                  <div className="w-full xl:w-1/2 min-w-0">
+                    <Card className="border-l-4 border-blue-400 shadow-sm hover:shadow-md transition-shadow">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-medium">
+                          📊 Before & After Comparison
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="h-64">
                         <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie
-                              data={pieChartData}
-                              cx="50%"
-                              cy="50%"
-                              labelLine={false}
-                              label={CustomPieLabel}
-                              outerRadius={60}
-                              innerRadius={30}
-                              fill="#8884d8"
-                              dataKey="value"
-                              animationBegin={0}
-                              animationDuration={800}
-                            >
-                              {pieChartData.map((entry, index) => (
-                                <Cell
-                                  key={`cell-${index}`}
-                                  fill={entry.color}
-                                />
-                              ))}
-                            </Pie>
+                          <BarChart
+                            data={[
+                              {
+                                name: "Tier 1",
+                                current:
+                                  projectedOutcomes[0]?.currentStudents || 0,
+                                projected:
+                                  projectedOutcomes[0]?.projectedStudents || 0,
+                                color: "#10b981",
+                              },
+                              {
+                                name: "Tier 2",
+                                current:
+                                  projectedOutcomes[1]?.currentStudents || 0,
+                                projected:
+                                  projectedOutcomes[1]?.projectedStudents || 0,
+                                color: "#059669",
+                              },
+                              {
+                                name: "Tier 3",
+                                current:
+                                  projectedOutcomes[2]?.currentStudents || 0,
+                                projected:
+                                  projectedOutcomes[2]?.projectedStudents || 0,
+                                color: "#d97706",
+                              },
+                              {
+                                name: "Tier 4",
+                                current:
+                                  projectedOutcomes[3]?.currentStudents || 0,
+                                projected:
+                                  projectedOutcomes[3]?.projectedStudents || 0,
+                                color: "#ea580c",
+                              },
+                            ]}
+                            margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
+                          >
+                            <CartesianGrid
+                              strokeDasharray="3 3"
+                              stroke="#f0f0f0"
+                            />
+                            <XAxis dataKey="name" />
+                            <YAxis />
                             <Tooltip
                               formatter={(value: number) => [
                                 value.toLocaleString(),
                                 "Students",
                               ]}
-                              contentStyle={{
-                                backgroundColor: "white",
-                                border: "1px solid #e5e7eb",
-                                borderRadius: "6px",
-                                fontSize: "12px",
-                              }}
+                              labelFormatter={(label) => `${label} Students`}
                             />
-                          </PieChart>
+                            <Bar
+                              dataKey="current"
+                              name="Current"
+                              fill="#94a3b8"
+                              radius={[4, 4, 0, 0]}
+                              animationDuration={1000}
+                            />
+                            <Bar
+                              dataKey="projected"
+                              name="Projected"
+                              fill="#3b82f6"
+                              radius={[4, 4, 0, 0]}
+                              animationDuration={1200}
+                            />
+                          </BarChart>
                         </ResponsiveContainer>
-                        {/* Fallback text if no data */}
-                        {pieChartData.length === 0 && (
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <p className="text-gray-500 text-sm">
-                              No data to display
-                            </p>
+                        {/* Custom Legend */}
+                        <div className="flex justify-center gap-6 text-xs mt-2 text-muted-foreground">
+                          <div className="flex items-center gap-1">
+                            <div className="w-3 h-3 rounded-sm bg-[#94a3b8]"></div>
+                            <span>Current</span>
                           </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
+                          <div className="flex items-center gap-1">
+                            <div className="w-3 h-3 rounded-sm bg-[#3b82f6]"></div>
+                            <span>Projected</span>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {/* Fixed Donut Chart with Better Label Handling */}
+                  <div className="w-full xl:w-1/2 min-w-0 mt-4 xl:mt-0">
+                    <Card className="border-l-4 border-green-400 shadow-sm hover:shadow-md transition-shadow">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-medium">
+                          📈 Support Level Distribution
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="h-64 flex items-center justify-center">
+                        <div className="w-full h-full relative">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                data={pieChartData}
+                                cx="50%"
+                                cy="50%"
+                                labelLine={false}
+                                outerRadius={pieOuter}
+                                innerRadius={pieInner}
+                                fill="#8884d8"
+                                dataKey="value"
+                                animationBegin={0}
+                                animationDuration={800}
+                              >
+                                {pieChartData.map((entry, index) => (
+                                  <Cell
+                                    key={`cell-${index}`}
+                                    fill={entry.color}
+                                  />
+                                ))}
+                              </Pie>
+                              <Tooltip 
+                                formatter={(value: number, name: string, props: any) => {
+                                  const total = pieChartData.reduce((sum, d) => sum + d.value, 0);
+                                  const percent = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                  return [`${value.toLocaleString()} students (${percent}%)`, ''];
+                                }}
+                              />
+                              <Legend 
+                                layout={legendLayout}
+                                align={legendAlign}
+                                verticalAlign={legendVAlign}
+                                wrapperStyle={{
+                                  ...legendStyle,
+                                  marginTop: isMobile ? '8px' : 0,
+                                  padding: isMobile ? '8px 0 0' : '0 0 0 20px'
+                                }}
+                                formatter={(value: string) => {
+                                  switch (value) {
+                                    case 'Tier 1': return 'Tier 1: Whole School Prevention';
+                                    case 'Tier 2': return 'Tier 2: Individualized Prevention';
+                                    case 'Tier 3': return 'Tier 3: Early Intervention';
+                                    case 'Tier 4': return 'Tier 4: Intensive Intervention';
+                                    default: return value;
+                                  }
+                                }}
+                              />
+                            </PieChart>
+                          </ResponsiveContainer>
+                          {/* Fallback text if no data */}
+                          {pieChartData.length === 0 && (
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <p className="text-gray-500 text-sm">
+                                No data to display
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
                 </div>
 
                 <h4 className="text-sm font-medium text-gray-700 mb-2">
