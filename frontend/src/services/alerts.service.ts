@@ -534,6 +534,7 @@
 // export default alertsService;
 import axiosInstance from "@/lib/axios";
 
+
 export interface DistrictOption {
   value: string;
   label: string;
@@ -648,7 +649,8 @@ export interface ApiError extends Error {
   isAxiosError?: boolean;
 }
 
-class IntelligenceService {
+
+class AlertsService {
   async getFilterOptions(): Promise<FilterOptionsResponse> {
     try {
       const response = await axiosInstance.get<FilterOptionsResponse>(
@@ -659,31 +661,26 @@ class IntelligenceService {
     } catch (error) {
       console.error("Error fetching filter options:", error);
       const axiosError = error as ApiError;
-
+      
       // Handle timeout specifically
-      if (axiosError.code === "ECONNABORTED") {
-        throw new Error(
-          "Request timed out while fetching filter options. The server is taking too long to respond."
-        );
+      if (axiosError.code === 'ECONNABORTED') {
+        throw new Error('Request timed out while fetching filter options. The server is taking too long to respond.');
       }
-
+      
       // Handle network errors
       if (!axiosError.response) {
-        throw new Error(
-          "Unable to connect to the server. Please check your internet connection and try again."
-        );
+        throw new Error('Unable to connect to the server. Please check your internet connection and try again.');
       }
-
+      
       // Handle server errors
       if (axiosError.response?.status === 503) {
-        throw new Error(
-          "The server is currently unavailable. Please try again later."
-        );
+        throw new Error('The server is currently unavailable. Please try again later.');
       }
-
+      
       throw this.handleError(axiosError);
     }
   }
+
 
   async getSchoolsByDistrict(params: {
     district: string;
@@ -710,7 +707,7 @@ class IntelligenceService {
       throw this.handleError(error as ApiError);
     }
   }
-
+  
   async getGradesBySchool(params: {
     school: string;
     district: string;
@@ -729,6 +726,7 @@ class IntelligenceService {
       throw this.handleError(error as ApiError);
     }
   }
+
 
   async getPredictionInsights(criteria: SearchCriteria): Promise<AnalysisData> {
     try {
@@ -749,6 +747,7 @@ class IntelligenceService {
     }
   }
 
+ 
   async downloadReport(
     reportType: string,
     criteria: DownloadCriteria
@@ -774,72 +773,63 @@ class IntelligenceService {
     }
   }
 
+
   async downloadSummaryReport(criteria: DownloadCriteria): Promise<Blob> {
     return this.downloadReport("summary", criteria);
   }
 
+ 
   async downloadDetailedReport(criteria: DownloadCriteria): Promise<Blob> {
     return this.downloadReport("detailed", criteria);
   }
+
 
   async downloadBelow85Report(criteria: DownloadCriteria): Promise<Blob> {
     return this.downloadReport("below_85", criteria);
   }
 
+ 
   async downloadTier1Report(criteria: DownloadCriteria): Promise<Blob> {
     return this.downloadReport("tier1", criteria);
   }
 
-  async downloadTier2Report(criteria: DownloadCriteria): Promise<Blob> {
-    return this.downloadReport("tier2", criteria);
-  }
-
-  async downloadTier3Report(criteria: DownloadCriteria): Promise<Blob> {
-    return this.downloadReport("tier3", criteria);
-  }
-
+ 
   async downloadTier4Report(criteria: DownloadCriteria): Promise<Blob> {
     return this.downloadReport("tier4", criteria);
   }
 
   async getSchoolRisks(districtId?: string): Promise<SchoolRiskResponse> {
     try {
-      const url = districtId
+      const url = districtId 
         ? `risks/schools?district=${encodeURIComponent(districtId)}`
-        : "risks/schools";
-
+        : 'risks/schools';
+      
       const response = await axiosInstance.get<SchoolRiskResponse>(url);
       return response.data;
     } catch (error) {
-      console.error("Error fetching school risks:", error);
+      console.error('Error fetching school risks:', error);
       throw this.handleError(error as ApiError);
     }
   }
 
-  async getGradeRisks(
-    districtId?: string,
-    schoolId?: string
-  ): Promise<GradeRiskResponse> {
+  async getGradeRisks(districtId?: string, schoolId?: string): Promise<GradeRiskResponse> {
     try {
       const params = new URLSearchParams();
-
-      if (districtId) params.append("district", districtId);
-      if (schoolId) params.append("school", schoolId);
-
-      const response = await axiosInstance.get<GradeRiskResponse>(
-        "/grade-risks",
-        { params }
-      );
+      
+      if (districtId) params.append('district', districtId);
+      if (schoolId) params.append('school', schoolId);
+      
+      const response = await axiosInstance.get<GradeRiskResponse>('/grade-risks', { params });
       return response.data;
     } catch (error) {
-      console.error("Error fetching grade risks:", error);
+      console.error('Error fetching grade risks:', error);
       throw this.handleError(error as ApiError);
     }
   }
 
   private handleError(error: ApiError): Error {
-    console.error("API Error:", error);
-    let errorMessage = "An unexpected error occurred";
+    console.error('API Error:', error);
+    let errorMessage = 'An unexpected error occurred';
 
     if (error.response?.data?.detail) {
       errorMessage = error.response.data.detail;
@@ -857,6 +847,7 @@ class IntelligenceService {
     return new Error(errorMessage);
   }
 
+ 
   triggerDownload(blob: Blob, filename: string): void {
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -868,6 +859,7 @@ class IntelligenceService {
     window.URL.revokeObjectURL(url);
   }
 
+
   generateReportFilename(
     reportType: string,
     extension: string = "xlsx"
@@ -877,5 +869,6 @@ class IntelligenceService {
   }
 }
 
-export const intelligenceService = new IntelligenceService();
-export default intelligenceService;
+
+export const alertsService = new AlertsService();
+export default alertsService;

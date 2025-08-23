@@ -19,10 +19,6 @@ const ErrorBoundary = ({ children }: { children: React.ReactNode }) => {
 
   React.useEffect(() => {
     const errorHandler = (error: ErrorEvent) => {
-      // Ignore Angular errors that might come from browser extensions
-      if (error.message && error.message.includes('NG0904')) {
-        return
-      }
       console.error('Error caught by error boundary:', error)
       setHasError(true)
     }
