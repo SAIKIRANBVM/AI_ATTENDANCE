@@ -34,7 +34,7 @@ class AnalysisResponse(BaseModel):
     summaryStatistics: SummaryStatistics = Field(..., description="Summary statistics of the analysis")
     keyInsights: List[KeyInsight] = Field(..., description="Generated key insights")
     recommendations: List[Recommendation] = Field(..., description="Recommended actions")
-    alertsNotifications: Optional[AlertsNotification] = Field(
+    intelligenceNotifications: Optional[AlertsNotification] = Field(
         None,
         description="Structured data about students with attendance below 60%"
     )

@@ -113,7 +113,7 @@ const Prediction: React.FC = () => {
 
     const history =
       attendanceData.metrics?.map((m: any) => ({
-        year: parseInt(m.year),
+        year: m.year.toString(),
         attendanceRate: m.attendanceRate,
         unexcused: m.unexcused,
         present: m.present,
@@ -123,15 +123,17 @@ const Prediction: React.FC = () => {
     const pv = attendanceData.predictedValues;
     const pred = pv
       ? {
-          year: parseInt(pv.year),
+          year: pv.year.toString(),
           attendanceRate: pv.predictedAttendance,
+          unexcused: null, // Predicted data doesn't have unexcused
+          present: null,   // Predicted data doesn't have present
           total: pv.totalDays ? Math.floor(pv.totalDays) : pv.totalDays,
         }
       : null;
 
     const trend =
       attendanceData.trends?.map((t: any) => ({
-        year: parseInt(t.year),
+        year: t.year.toString(),
         value: t.value,
         isPredicted: t.isPredicted,
       })) ?? [];

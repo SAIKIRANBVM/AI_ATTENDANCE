@@ -274,12 +274,12 @@ def get_analysis(search_criteria: FilterCriteria):
             summaryStatistics: SummaryStatistics
             keyInsights: List[str]
             recommendations: List[str]
-            alertsNotifications: Optional[Dict[str, Any]] = None
+            intelligenceNotifications: Optional[Dict[str, Any]] = None
         return AnalysisResponse(
             summaryStatistics=summary, 
             keyInsights=insights, 
             recommendations=recommendations,
-            alertsNotifications=alerts_notifications
+            intelligenceNotifications=alerts_notifications
         )
     except Exception as e:
         logger.error(f'Error in get_analysis: {str(e)}')

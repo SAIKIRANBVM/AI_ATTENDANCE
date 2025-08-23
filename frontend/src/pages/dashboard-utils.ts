@@ -217,7 +217,7 @@ export const generateDistrictSchoolRisks = (
 ): DistrictSchoolRisk[] => {
   if (!analysisData || !district) return [];
 
-  const schoolData = analysisData.alertsNotifications?.bySchool || [];
+  const schoolData = analysisData.intelligenceNotifications?.bySchool || [];
 
   return schoolData
     .map((school, index) => {

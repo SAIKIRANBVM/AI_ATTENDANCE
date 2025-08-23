@@ -34,8 +34,8 @@ import type {
   AlertNotification,
   SimulationState,
   ProjectedOutcome,
-} from "../types/dashboard-types";
-import { AI_STRATEGIES, formatTextWithHighlights } from "../utils/dashboard-utils";
+} from "../pages/dashboard-types";
+import { AI_STRATEGIES, formatTextWithHighlights } from "../pages/dashboard-utils";
 
 // Enhanced AI Processing Animation Component
 export const AIProcessingAnimation: React.FC<{

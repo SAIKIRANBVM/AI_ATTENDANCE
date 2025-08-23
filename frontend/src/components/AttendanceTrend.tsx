@@ -68,11 +68,11 @@ export const AttendanceTrend: React.FC<Props> = ({ data }) => (
                 r: 5,
                 stroke: "var(--background)",
                 strokeWidth: 2,
-                fill: (d) => (d.isPredicted ? "#FFB547" : "#03787c"),
+                fill: "#03787c"
               }}
               activeDot={{
                 r: 8,
-                fill: (d) => (d.isPredicted ? "#FFB547" : "#03787c"),
+                fill: "#03787c"
               }}
             />
           </LineChart>

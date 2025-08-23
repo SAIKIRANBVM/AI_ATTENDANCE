@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom"
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom"
 import { Toaster } from "sonner"
 
 // Providers
@@ -9,9 +9,9 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 
 // Lazy-loaded pages
 const Home = lazy(() => import("@/pages/Home"))
-const AttendanceDashboard = lazy(() => import("@/pages/AttendanceDash"))
+const AttendanceDashboard = lazy(() => import("@/pages/AttendanceDashboard"))
 const Predictions = lazy(() => import("@/pages/Prediction"))
-const AlertsDashboard = lazy(() => import("@/pages/alerts-dashboard"))
+const IntelligenceDashboard = lazy(() => import("@/pages/intelligence-dashboard"))
 
 // Error Boundary Component
 const ErrorBoundary = ({ children }: { children: React.ReactNode }) => {
@@ -55,7 +55,7 @@ const queryClient = new QueryClient({
       retry: 1,
       refetchOnWindowFocus: false,
       staleTime: 5 * 60 * 1000, // 5 minutes
-      cacheTime: 10 * 60 * 1000, // 10 minutes
+      gcTime: 10 * 60 * 1000, // 10 minutes
     },
   },
 })
@@ -73,7 +73,8 @@ function App() {
                   <Route path="/" element={<Home />} />
                   <Route path="/ai_attendance_dashboard" element={<AttendanceDashboard />} />
                   <Route path="/ai_attendance_dashboard/predictions" element={<Predictions />} />
-                  <Route path="/ai_attendance_dashboard/alerts" element={<AlertsDashboard />} />
+                  <Route path="/ai_attendance_dashboard/intelligence" element={<IntelligenceDashboard />} />
+                  <Route path="/ai_attendance_dashboard/alerts" element={<Navigate to="/ai_attendance_dashboard/intelligence" replace />} />
                   {/* Add more routes as needed */}
                 </Routes>
               </Router>
